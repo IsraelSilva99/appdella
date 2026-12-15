@@ -146,6 +146,7 @@ export default function Register() {
               <label className="block text-sm font-bold text-gray-700 mb-1.5 ml-1">Nome Completo</label>
               <input
                 type="text"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -165,6 +166,7 @@ export default function Register() {
               <label className="block text-sm font-bold text-gray-700 mb-1.5 ml-1">Email</label>
               <input
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -183,6 +185,7 @@ export default function Register() {
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);

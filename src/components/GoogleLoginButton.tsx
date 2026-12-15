@@ -6,6 +6,9 @@ interface GoogleLoginButtonProps {
     text?: 'continue_with' | 'signup_with';
 }
 
+let gsiInitializedClientId: string | null = null;
+let activeGoogleCallback: ((response: any) => void) | null = null;
+
 /**
  * Componente isolado para o botão do Google.
  * Gerencia seu próprio carregamento e estabilidade de layout.
@@ -15,6 +18,10 @@ const GoogleLoginButton = ({ onSuccess, text = 'continue_with' }: GoogleLoginBut
     const [isLoaded, setIsLoaded] = useState(false);
     const rendered = useRef(false);
     const isMounted = useRef(true);
+
+    useEffect(() => {
+        activeGoogleCallback = onSuccess;
+    }, [onSuccess]);
 
     const renderButton = useCallback(async () => {
         // Se já renderizou, já desmontou ou o container sumiu, para aqui
@@ -28,11 +35,15 @@ const GoogleLoginButton = ({ onSuccess, text = 'continue_with' }: GoogleLoginBut
                 // Limpeza preventiva do container
                 btnRef.current.innerHTML = '';
 
-                window.google.accounts.id.initialize({
-                    client_id: data.clientId,
-                    callback: onSuccess,
-                    auto_select: false
-                });
+                activeGoogleCallback = onSuccess;
+                if (gsiInitializedClientId !== data.clientId) {
+                    window.google.accounts.id.initialize({
+                        client_id: data.clientId,
+                        callback: (response: any) => activeGoogleCallback?.(response),
+                        auto_select: false
+                    });
+                    gsiInitializedClientId = data.clientId;
+                }
 
                 const width = Math.min(window.innerWidth - 64, 350);
 
