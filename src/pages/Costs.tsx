@@ -100,7 +100,7 @@ function SummaryCards({ summary }: { summary: CostsSummary | null }) {
                 </div>
                 <div className="hidden sm:block w-px h-6 bg-[var(--ad-border-subtle)]"></div>
                 <div className="flex items-baseline gap-2" title={`Custos Variáveis (${totalVariable.toFixed(1)}% total)`}>
-                    <span className="text-2xl font-semibold text-[var(--ad-text)] tabular-nums">~R$ {estimatedVariableOnR100.toFixed(2)}</span>
+                    <span className="text-2xl font-semibold text-[var(--ad-text)] tabular-nums">~{fmtBRL(estimatedVariableOnR100)}</span>
                     <span className="text-sm text-[var(--ad-text-secondary)] flex items-center gap-1">
                         <Percent size={14} className="text-orange-500" />
                         var. /R$100
@@ -659,12 +659,12 @@ function VariableCostsTab({ onRefresh }: { onRefresh: () => void }) {
                     <div className="text-xl text-[var(--ad-text-disabled)] font-light">+</div>
                     <div className="flex-1 bg-orange-50 border border-orange-100 rounded-lg p-4 text-center">
                         <p className="text-[10px] text-orange-600 font-bold uppercase mb-1">Custo variável total ({totalPercent.toFixed(1)}%)</p>
-                        <p className="text-xl font-bold text-orange-600 tabular-nums">R$ {onR100.toFixed(2)}</p>
+                        <p className="text-xl font-bold text-orange-600 tabular-nums">{fmtBRL(onR100)}</p>
                     </div>
                     <div className="text-xl text-[var(--ad-text-disabled)] font-light">=</div>
                     <div className="flex-1 bg-[var(--ad-surface)] border-2 border-[var(--ad-border)] rounded-lg p-4 text-center">
                         <p className="text-[10px] text-[var(--ad-text)] font-bold uppercase mb-1">Custo Total Real</p>
-                        <p className="text-xl font-bold text-[var(--ad-text)] tabular-nums">R$ {(100 + onR100).toFixed(2)}</p>
+                        <p className="text-xl font-bold text-[var(--ad-text)] tabular-nums">{fmtBRL(100 + onR100)}</p>
                     </div>
                 </div>
             </div>

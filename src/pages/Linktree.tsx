@@ -19,6 +19,7 @@ export default function Linktree() {
   const [data, setData] = useState<LinktreeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const toast = useToast();
 
   useEffect(() => {
@@ -26,7 +27,10 @@ export default function Linktree() {
       try {
         const res = await axios.get(`/api/public/linktree/${slug}`);
         setData(res.data);
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.response?.status === 403 && err?.response?.data?.error) {
+          setErrorMessage(err.response.data.error);
+        }
         setError(true);
       } finally {
         setLoading(false);
@@ -57,8 +61,12 @@ export default function Linktree() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-8 text-center">
         <AlertCircle size={48} className="text-gray-300 mb-4" />
-        <h1 className="text-2xl font-bold text-gray-800 mb-2">Página não encontrada</h1>
-        <p className="text-gray-500">Este link pode estar incorreto ou a loja não está mais disponível.</p>
+        <h1 className="text-2xl font-bold text-gray-800 mb-2">
+          {errorMessage ? 'Página temporariamente indisponível' : 'Página não encontrada'}
+        </h1>
+        <p className="text-gray-500">
+          {errorMessage || 'Este link pode estar incorreto ou a loja não está mais disponível.'}
+        </p>
       </div>
     );
   }

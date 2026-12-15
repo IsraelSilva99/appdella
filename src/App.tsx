@@ -248,6 +248,8 @@ export default function App() {
                     <Costs />
                   </ProtectedRoute>
                 } />
+
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           </CartProvider>

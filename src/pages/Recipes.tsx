@@ -20,7 +20,7 @@ import AnimatedLucideIcon from '../components/ui/AnimatedIcon';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
 import { calculateCost, AVAILABLE_UNITS, UNIT_LABELS } from '../utils/unitConverter';
-import { formatQuantity } from '../utils/format';
+import { formatCurrency, formatQuantity } from '../utils/format';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import Select from '../components/ui/Select';
 import PageHeader from '../components/ui/PageHeader';
@@ -531,7 +531,7 @@ export default function Recipes() {
                       <AnimatedLucideIcon icon={ChefHat} animation="tilt" size={18} />
                     </div>
                     <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border border-emerald-200 uppercase tracking-wide">
-                      {recipe.profit_margin_percent}% Lucro
+                      {Number(recipe.profit_margin_percent).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% Lucro
                     </span>
                   </div>
 
@@ -561,16 +561,16 @@ export default function Recipes() {
                   <div className="space-y-2 bg-[var(--ad-surface-alt)] p-3.5 rounded-xl border border-[var(--ad-border-subtle)] mt-auto">
                     <div className="flex justify-between text-xs">
                       <span className="text-[var(--ad-text-secondary)] font-medium">Custo Total</span>
-                      <span className="font-semibold text-[var(--ad-text)] tabular-nums">R$ {Number(recipe.total_cost).toFixed(2)}</span>
+                      <span className="font-semibold text-[var(--ad-text)] tabular-nums">{formatCurrency(Number(recipe.total_cost))}</span>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-[var(--ad-text-secondary)] font-medium">Custo Unitário</span>
-                      <span className="font-semibold text-[var(--ad-text)] tabular-nums">R$ {Number(recipe.unit_cost).toFixed(2)}</span>
+                      <span className="font-semibold text-[var(--ad-text)] tabular-nums">{formatCurrency(Number(recipe.unit_cost))}</span>
                     </div>
                     <div className="pt-2 border-t border-[var(--ad-border)] flex justify-between items-center">
                       <span className="text-[10px] font-semibold text-[var(--ad-text-muted)] uppercase tracking-wider">Venda Sugerida</span>
                       <span className="text-base font-bold text-emerald-600 tabular-nums">
-                        R$ {(technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number(recipe.tax_percentage || 0))).toFixed(2)}
+                        {formatCurrency(technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number(recipe.tax_percentage || 0)))}
                       </span>
                     </div>
                   </div>
@@ -786,7 +786,7 @@ export default function Recipes() {
                               <p className="text-xs text-[var(--ad-text-muted)]">{item.quantity} {item.unit}</p>
                             </div>
                             <div className="flex items-center gap-3 flex-shrink-0">
-                              <p className="font-medium text-[var(--ad-text)] text-sm tabular-nums">R$ {item.cost?.toFixed(2)}</p>
+                              <p className="font-medium text-[var(--ad-text)] text-sm tabular-nums">{formatCurrency(Number(item.cost || 0))}</p>
                               <button
                                 type="button"
                                 onClick={() => removeIngredient(index)}
@@ -807,7 +807,7 @@ export default function Recipes() {
 
                       <div className="flex justify-between items-center bg-[var(--ad-surface-alt)] p-3 rounded-md border border-[var(--ad-border)]">
                         <span className="text-xs font-semibold text-[var(--ad-text-secondary)] uppercase tracking-wider">Custo Insumos</span>
-                        <span className="text-lg font-bold text-[var(--ad-text)] tabular-nums">R$ {ingredientsCost.toFixed(2)}</span>
+                        <span className="text-lg font-bold text-[var(--ad-text)] tabular-nums">{formatCurrency(ingredientsCost)}</span>
                       </div>
 
                       <button
@@ -895,7 +895,7 @@ export default function Recipes() {
 
                         <div className="pt-2 border-t border-[var(--ad-border-subtle)] flex justify-between items-center">
                           <span className="text-xs font-semibold text-[var(--ad-text-secondary)] uppercase">Custo Total (Produção)</span>
-                          <span className="text-base font-bold text-[var(--ad-text)] tabular-nums">R$ {totalCost.toFixed(2)}</span>
+                          <span className="text-base font-bold text-[var(--ad-text)] tabular-nums">{formatCurrency(totalCost)}</span>
                         </div>
                       </div>
 
@@ -914,7 +914,7 @@ export default function Recipes() {
                             <p className="text-[10px] text-green-700 uppercase font-semibold">Preço Venda Sugerido</p>
                             <p className="text-xs text-green-600">por {formData.yield_unit || 'unid'}</p>
                           </div>
-                          <span className="text-xl font-bold text-green-700 tabular-nums">R$ {pricePerUnit.toFixed(2)}</span>
+                          <span className="text-xl font-bold text-green-700 tabular-nums">{formatCurrency(pricePerUnit)}</span>
                         </div>
                       </div>
                     </div>

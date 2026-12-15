@@ -25,7 +25,7 @@ import {
 import AnimatedLucideIcon from '../components/ui/AnimatedIcon';
 import { CupcakeIcon } from '../components/CupcakeIcon';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatDate } from '../utils/format';
+import { formatCurrency, formatDate } from '../utils/format';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/ui/PageHeader';
 import { useRealtime } from '../hooks/useRealtime';
@@ -362,7 +362,7 @@ export default function OnlineOrders() {
                                     </div>
                                     <div className="flex items-center justify-between border-t border-[var(--ad-border-subtle)] pt-2">
                                         <span className="text-[10px] text-[var(--ad-text-muted)] tabular-nums">{formatDateLocal(order.created_at)}</span>
-                                        <span className="font-semibold text-[var(--ad-text)] tabular-nums text-sm">R$ {Number(order.total).toFixed(2)}</span>
+                                        <span className="font-semibold text-[var(--ad-text)] tabular-nums text-sm">{formatCurrency(Number(order.total))}</span>
                                     </div>
                                 </div>
 
@@ -384,8 +384,11 @@ export default function OnlineOrders() {
                                         }
                                     </div>
                                     <div className="text-right">
-                                        <p className="font-semibold text-[var(--ad-text)] text-sm tabular-nums">R$ {Number(order.total).toFixed(2)}</p>
-                                        <p className="text-[10px] text-[var(--ad-text-secondary)]">{order.items_count} iten{order.items_count > 1 ? 's' : ''}</p>
+                                        <p className="font-semibold text-[var(--ad-text)] text-sm tabular-nums">{formatCurrency(Number(order.total))}</p>
+                                        {(() => {
+                                            const itemsCount = Number(order.items_count ?? order.items?.length ?? 0);
+                                            return <p className="text-[10px] text-[var(--ad-text-secondary)]">{itemsCount} {itemsCount === 1 ? 'item' : 'itens'}</p>;
+                                        })()}
                                     </div>
                                     <div className="flex justify-center">
                                         <StatusBadge status={order.status} />
@@ -556,7 +559,7 @@ export default function OnlineOrders() {
                                                                 </div>
                                                             </div>
                                                             <span className="text-sm font-semibold text-[var(--ad-text)] flex-shrink-0 tabular-nums">
-                                                                R$ {Number(item.total_price).toFixed(2)}
+                                                                {formatCurrency(Number(item.total_price))}
                                                             </span>
                                                         </div>
                                                     ))}
@@ -565,23 +568,23 @@ export default function OnlineOrders() {
                                                 <div className="border-t border-[var(--ad-border)] px-4 py-3 space-y-2 bg-[var(--ad-surface)]">
                                                     <div className="flex justify-between text-xs text-[var(--ad-text-secondary)]">
                                                         <span>Subtotal</span>
-                                                        <span className="tabular-nums">R$ {Number(selectedOrder.subtotal || selectedOrder.total).toFixed(2)}</span>
+                                                        <span className="tabular-nums">{formatCurrency(Number(selectedOrder.subtotal || selectedOrder.total))}</span>
                                                     </div>
                                                     {Number(selectedOrder.coupon_discount) > 0 && (
                                                         <div className="flex justify-between text-xs text-green-600">
                                                             <span>Desconto cupom</span>
-                                                            <span className="tabular-nums">- R$ {Number(selectedOrder.coupon_discount).toFixed(2)}</span>
+                                                            <span className="tabular-nums">- {formatCurrency(Number(selectedOrder.coupon_discount))}</span>
                                                         </div>
                                                     )}
                                                     {Number(selectedOrder.delivery_fee) > 0 && (
                                                         <div className="flex justify-between text-xs text-[var(--ad-text-secondary)]">
                                                             <span>Taxa de entrega</span>
-                                                            <span className="tabular-nums">R$ {Number(selectedOrder.delivery_fee).toFixed(2)}</span>
+                                                            <span className="tabular-nums">{formatCurrency(Number(selectedOrder.delivery_fee))}</span>
                                                         </div>
                                                     )}
                                                     <div className="flex justify-between font-semibold text-[var(--ad-text)] pt-2 border-t border-[var(--ad-border-subtle)] text-sm">
                                                         <span>Total</span>
-                                                        <span className="tabular-nums">R$ {Number(selectedOrder.total).toFixed(2)}</span>
+                                                        <span className="tabular-nums">{formatCurrency(Number(selectedOrder.total))}</span>
                                                     </div>
                                                     <div className="flex items-center gap-1.5 pt-1">
                                                         <CreditCard size={14} className="text-[var(--ad-text-muted)]" />

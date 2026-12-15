@@ -100,6 +100,7 @@ function PublicMenuContent() {
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // States de UI
   const [searchTerm, setSearchTerm] = useState('');
@@ -187,7 +188,12 @@ function PublicMenuContent() {
         } catch {
           setDeliverySettings({ enable_delivery: false, enable_pickup: false, delivery_fee: 0, free_delivery_above: 0, min_order_value: 0, pickup_instructions: '', delivery_instructions: '' });
         }
-      } catch { setError(true); } finally { setLoading(false); }
+      } catch (err: any) {
+        if (err?.response?.status === 403 && err?.response?.data?.error) {
+          setErrorMessage(err.response.data.error);
+        }
+        setError(true);
+      } finally { setLoading(false); }
     };
     fetchData();
   }, [slug, cart.items.length]);
@@ -246,8 +252,12 @@ function PublicMenuContent() {
       <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-6">
         <UtensilsCrossed size={40} className="opacity-40" />
       </div>
-      <h1 className="text-2xl font-bold text-gray-800 mb-2">Ops! Cardápio não encontrado</h1>
-      <p className="text-gray-500">O link pode estar incorreto ou a loja não está mais disponível.</p>
+      <h1 className="text-2xl font-bold text-gray-800 mb-2">
+        {errorMessage ? 'Cardápio temporariamente indisponível' : 'Ops! Cardápio não encontrado'}
+      </h1>
+      <p className="text-gray-500">
+        {errorMessage || 'O link pode estar incorreto ou a loja não está mais disponível.'}
+      </p>
     </div>
   );
 
