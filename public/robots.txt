@@ -1,0 +1,49 @@
+# robots.txt - AppDella
+# Objetivo: priorizar páginas públicas e evitar crawl em áreas autenticadas/API.
+
+User-agent: *
+
+# Páginas públicas importantes
+Allow: /
+Allow: /privacy
+Allow: /menu/
+Allow: /register
+
+# Evitar indexação de rotas de autenticação/conta
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /profile
+Disallow: /settings
+
+# Evitar indexação de áreas internas (autenticadas)
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /ingredients
+Disallow: /recipes
+Disallow: /stock
+Disallow: /calendar
+Disallow: /menu-builder
+Disallow: /ai-chef
+Disallow: /reports
+Disallow: /clients
+Disallow: /categories
+Disallow: /training
+Disallow: /community
+Disallow: /production
+Disallow: /financial
+Disallow: /payment-links
+Disallow: /shopping-list
+Disallow: /online-orders
+Disallow: /store-settings
+Disallow: /coupons
+Disallow: /calculator
+Disallow: /costs
+Disallow: /go/
+
+# Evitar rastreamento de endpoints técnicos
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://appdella.com.br/sitemap.xml

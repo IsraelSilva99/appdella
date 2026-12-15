@@ -1,0 +1,331 @@
+import { assertInternalTransition } from '../utils/internalOrderState';
+import { BusinessError } from '../utils/checkoutRules';
+import { Request, Response } from 'express';
+import { query, getConnection } from '../../db';
+import type { RowDataPacket } from 'mysql2';
+import { AuthRequest } from '../middlewares/auth.middleware';
+import { processOrderCompletion } from '../utils/orderProcessor';
+import { getRecipeFinancials } from '../utils/recipePriceCalculator';
+import { validateOrder, throwIfInvalid } from '../utils/validation';
+
+export const getOrders = async (req: AuthRequest, res: Response): Promise<void> => {
+    const { start, end, limit } = req.query;
+
+    // Fallback de segurança se o user não estiver no request
+    if (!req.user || !req.user.id) {
+        console.error('[GEORDERS ERROR] No user ID in request');
+        res.status(401).json({ error: 'Não autorizado' });
+        return;
+    }
+
+    try {
+        let sql = `
+            SELECT o.*, c.name as client_name 
+            FROM orders o
+            LEFT JOIN clients c ON o.client_id = c.id
+            WHERE o.user_id = ?
+        `;
+        const params: any[] = [req.user.id];
+
+        if (start && end) {
+            sql += ' AND o.delivery_date BETWEEN ? AND ?';
+            params.push(start, end);
+        } else if (start) {
+            sql += ' AND o.delivery_date >= ?';
+            params.push(start);
+        } else {
+            sql += ' AND o.delivery_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
+        }
+
+        sql += ' ORDER BY o.delivery_date ASC';
+
+        if (limit) {
+            sql += ' LIMIT ?';
+            params.push(parseInt(limit as string));
+        }
+
+        const orders = await query(sql, params) as any[];
+        res.json(orders);
+    } catch (err: any) {
+        console.error('[GEORDERS ERROR]', err);
+        res.status(500).json({
+            error: 'Failed to fetch orders',
+            details: process.env.NODE_ENV === 'development' ? err.message : undefined,
+            stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
+        });
+    }
+};
+
+export const getOrderById = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const rows = await query(`
+            SELECT o.*, c.name as client_name, c.phone as client_phone 
+            FROM orders o
+            JOIN clients c ON o.client_id = c.id
+            WHERE o.id = ? AND o.user_id = ?
+        `, [req.params.id, req.user.id]) as any[];
+
+        if (!rows || rows.length === 0) {
+            res.status(404).json({ error: 'Order not found' });
+            return;
+        }
+
+        const items = await query(`
+            SELECT oi.*, r.name as recipe_name 
+            FROM order_items oi
+            JOIN recipes r ON oi.recipe_id = r.id
+            WHERE oi.order_id = ?
+        `, [req.params.id]);
+
+        const orderData = { ...rows[0], items };
+        res.json(orderData);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Failed to fetch order details' });
+    }
+};
+
+export const createOrder = async (req: AuthRequest, res: Response): Promise<void> => {
+    if ((req.body.status != null && !['pending','orcamento'].includes(req.body.status)) ||
+        (req.body.payment_status != null && !['pending','partial','paid'].includes(req.body.payment_status))) {
+        res.status(400).json({ error: 'Status inválido.' }); return;
+    }
+
+    if (['shipping_cost','down_payment_amount'].some(key => !Number.isFinite(Number(req.body[key] ?? 0)) || Number(req.body[key] ?? 0) < 0)) {
+        res.status(400).json({ error: 'Frete ou sinal inválido.' }); return;
+    }
+    let { client_id, delivery_date, items, notes, payment_status, shipping_cost, status, down_payment_amount } = req.body;
+    const conn = await getConnection();
+    let transactionActive = false;
+
+    try {
+        const errors = validateOrder(req.body);
+
+        // Se client_id for 'balcao', removemos o erro de "ID numérico" manualmente, pois ele será convertido
+        if (client_id === 'balcao') {
+            const filteredErrors = errors.filter(e => e.field !== 'client_id');
+            throwIfInvalid(filteredErrors);
+        } else {
+            throwIfInvalid(errors);
+        }
+
+        await conn.beginTransaction();
+        transactionActive = true;
+
+        if (client_id === 'balcao') {
+            const [existing] = await conn.execute(
+                "SELECT id FROM clients WHERE user_id = ? AND name = 'Venda Rápida (Balcão)' LIMIT 1",
+                [req.user.id]
+            ) as any;
+
+            if (existing.length > 0) {
+                client_id = existing[0].id;
+            } else {
+                const [created] = await conn.execute(
+                    "INSERT INTO clients (user_id, name, phone) VALUES (?, 'Venda Rápida (Balcão)', 'N/A')",
+                    [req.user.id]
+                ) as any;
+                client_id = created.insertId;
+            }
+        } else {
+            // Verificar ownership do client
+            const [clientCheck] = await conn.execute('SELECT id FROM clients WHERE id = ? AND user_id = ?', [client_id, req.user.id]) as any[];
+            if (!clientCheck || clientCheck.length === 0) {
+                if (transactionActive) { transactionActive = false; await conn.rollback(); }
+
+                res.status(403).json({ error: 'Cliente inválido ou não pertence a você.' });
+                return;
+            }
+        }
+
+        let totalAmount = 0;
+        const validatedItems = [];
+
+        for (const item of items) {
+            const financials = await getRecipeFinancials(item.recipe_id, req.user.id);
+            if (!financials) {
+                if (transactionActive) { transactionActive = false; await conn.rollback(); }
+
+                res.status(403).json({ error: `Receita ${item.recipe_id} não encontrada ou não pertence a você.` });
+                return;
+            }
+
+            let unitPrice = Number(item.unit_price);
+
+            // Validação: Se o preço não for enviado ou for zero, usamos o preço técnico da Ficha Técnica
+            // Se for enviado mas for suspeitamente baixo (ex: menos de 50% do custo), usamos o preço técnico
+            // Isso previne fraudes em relatórios financeiros e garante integridade dos dados.
+            if (!unitPrice || unitPrice <= 0) {
+                unitPrice = financials.technicalPrice;
+            } else if (unitPrice < financials.unitCost * 0.5) {
+                console.warn(`[VALIDATION] Preço suspeito para receita ${item.recipe_id}: ${unitPrice}. Custo: ${financials.unitCost}`);
+                unitPrice = financials.technicalPrice;
+            }
+
+            const quantity = Number(item.quantity) || 0;
+            validatedItems.push({
+                ...item,
+                quantity,
+                unit_price: unitPrice
+            });
+            totalAmount += quantity * unitPrice;
+        }
+
+        const finalShippingCost = Number(shipping_cost) || 0;
+        const finalDownPayment = Number(down_payment_amount) || 0;
+        totalAmount += finalShippingCost;
+        if (finalDownPayment > totalAmount) {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); } res.status(400).json({ error: 'Sinal não pode superar o total.' }); return;
+        }
+
+        const [result] = await conn.execute(
+            'INSERT INTO orders (user_id, client_id, delivery_date, total_amount, notes, status, payment_status, shipping_cost, down_payment_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [req.user.id, client_id, delivery_date, totalAmount, notes, status || 'pending', payment_status || 'pending', finalShippingCost, finalDownPayment]
+        ) as any;
+
+        const orderId = result.insertId;
+
+        for (const item of validatedItems) {
+            await conn.execute(
+                'INSERT INTO order_items (order_id, recipe_id, quantity, unit_price) VALUES (?, ?, ?, ?)',
+                [orderId, item.recipe_id, item.quantity, item.unit_price]
+            );
+        }
+
+        await conn.commit();
+        transactionActive = false;
+        res.json({ success: true, id: orderId });
+    } catch (err: any) {
+        if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        console.error(err);
+        if (err.name === 'ValidationException') {
+            res.status(400).json({ error: 'Erro de validação', details: err.errors });
+        } else {
+            res.status(500).json({ error: 'Failed to create order' });
+        }
+    } finally {
+        try {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        } finally { conn.release(); }
+    }
+};
+
+export const updateOrderStatus = async (req: AuthRequest, res: Response): Promise<void> => {
+    if ((req.body.status != null && !['pending','completed','cancelled','orcamento'].includes(req.body.status)) ||
+        (req.body.payment_status != null && !['pending','partial','paid'].includes(req.body.payment_status))) {
+        res.status(400).json({ error: 'Status inválido.' }); return;
+    }
+
+    const { status, payment_status } = req.body;
+    const conn = await getConnection();
+    let transactionActive = false;
+
+    try {
+        await conn.beginTransaction();
+        transactionActive = true;
+
+        const [orders] = await conn.execute<RowDataPacket[]>('SELECT status, stock_applied_at FROM orders WHERE id = ? AND user_id = ? FOR UPDATE', [req.params.id, req.user.id]);
+        if (!orders.length) throw new BusinessError('Encomenda não encontrada.', 404);
+        if (status) assertInternalTransition(orders[0] as any, status);
+        if (status) {
+            if (status === 'completed') {
+                const result = await processOrderCompletion(conn, Number(req.params.id), req.user.id);
+                await conn.commit();
+                transactionActive = false;
+                res.json({ success: true, had_production: result.had_production });
+                return;
+            } else {
+                await conn.execute(
+                    'UPDATE orders SET status = ? WHERE id = ? AND user_id = ?',
+                    [status, req.params.id, req.user.id]
+                );
+            }
+        }
+
+        if (payment_status) {
+            let setQuery = 'UPDATE orders SET payment_status = ? WHERE id = ? AND user_id = ?';
+            if (payment_status === 'paid') {
+                setQuery = 'UPDATE orders SET payment_status = ?, paid_at = COALESCE(paid_at, NOW()) WHERE id = ? AND user_id = ?';
+            } else if (payment_status === 'partial') {
+                setQuery = 'UPDATE orders SET payment_status = ?, down_payment_status = \'paid\' WHERE id = ? AND user_id = ?';
+            } else if (payment_status === 'pending') {
+                setQuery = 'UPDATE orders SET payment_status = ?, paid_at = NULL WHERE id = ? AND user_id = ?';
+            }
+            await conn.execute(setQuery, [payment_status, req.params.id, req.user.id]);
+        }
+
+        await conn.commit();
+        transactionActive = false;
+        res.json({ success: true });
+    } catch (err: any) {
+        if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        console.error(err);
+        res.status(err instanceof BusinessError ? err.status : 500).json({ error: err instanceof BusinessError ? err.message : 'Failed to update order status' });
+    } finally {
+        try {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        } finally { conn.release(); }
+    }
+};
+
+
+export const deleteOrder = async (req: AuthRequest, res: Response): Promise<void> => {
+    const conn = await getConnection();
+    let transactionActive = false;
+
+    try {
+        await conn.beginTransaction();
+        transactionActive = true;
+
+        // Verificar a existência e status da encomenda
+        const [orders] = await conn.execute(
+            'SELECT id, status, stock_applied_at FROM orders WHERE id = ? AND user_id = ? FOR UPDATE',
+            [req.params.id, req.user?.id]
+        ) as any;
+
+        if (orders.length === 0) {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+            res.status(404).json({ error: 'Encomenda não encontrada' });
+            return;
+        }
+
+        const order = orders[0];
+
+        const [online] = await conn.execute<RowDataPacket[]>('SELECT id FROM online_orders WHERE internal_order_id = ? AND user_id = ?', [req.params.id, req.user.id]);
+        if (online.length) {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+            res.status(409).json({ error: 'Encomenda vinculada a pedido online. Cancele-a em vez de excluir.' });
+            return;
+        }
+
+        if (order.status === 'completed' || order.stock_applied_at) {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+            res.status(403).json({ error: 'Encomenda concluída não pode ser excluída; requer operação explícita de estorno.' });
+            return;
+        }
+
+        // Desvincular lotes de produção (evita órfãos corrompidos ou perda de histórico da cozinha)
+        await conn.execute(
+            'UPDATE production_batches SET order_id = NULL WHERE order_id = ?',
+            [req.params.id]
+        );
+
+        // Excluir a encomenda (Os itens em order_items serão excluídos automaticamente pelo ON DELETE CASCADE do banco de dados)
+        await conn.execute(
+            'DELETE FROM orders WHERE id = ? AND user_id = ?',
+            [req.params.id, req.user?.id]
+        );
+
+        await conn.commit();
+        transactionActive = false;
+        res.json({ success: true, message: 'Encomenda excluída com sucesso' });
+    } catch (err: any) {
+        if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        console.error('[DELETE ORDER ERROR]', err);
+        res.status(err.code === 'ER_ROW_IS_REFERENCED_2' ? 409 : 500).json({ error: err.code === 'ER_ROW_IS_REFERENCED_2' ? 'Encomenda vinculada a pedido online. Cancele-a em vez de excluir.' : 'Erro ao excluir a encomenda' });
+    } finally {
+        try {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        } finally { conn.release(); }
+    }
+};
