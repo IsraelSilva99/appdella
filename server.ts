@@ -92,7 +92,10 @@ async function startServer() {
   // Trust proxy for rate limiting (ngrok, cloudflare, etc)
   app.set('trust proxy', 1);
 
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }
+  }));
   app.use(express.json({ limit: '1mb' }));
   app.use((req, res, next) => {
     if (process.env.NODE_ENV === 'development' && req.path.startsWith('/api') && !req.path.startsWith('/api/realtime')) {
