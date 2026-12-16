@@ -63,16 +63,56 @@ export const updateClient = async (req: AuthRequest, res: Response): Promise<voi
     }
 };
 
+export const archiveClient = async (req: AuthRequest, res: Response): Promise<void> => {
+    const { id } = req.params;
+    const isArchived = req.body?.is_archived === false || req.body?.is_archived === 0 ? 0 : 1;
+    try {
+        const result = await query(
+            'UPDATE clients SET is_archived = ? WHERE id = ? AND user_id = ?',
+            [isArchived, id, req.user.id]
+        ) as ResultSetHeader;
+        if (!result || result.affectedRows === 0) {
+            res.status(404).json({ error: 'Cliente não encontrado.' });
+            return;
+        }
+        res.json({ success: true, id: Number(id), is_archived: !!isArchived });
+    } catch (err) {
+        console.error('[ARCHIVE CLIENT ERROR]', err);
+        res.status(500).json({ error: 'Erro ao atualizar status do cliente.' });
+    }
+};
+
 export const deleteClient = async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
     try {
+        const orderRows = await query(
+            'SELECT COUNT(*) as cnt FROM orders WHERE client_id = ? AND user_id = ?',
+            [id, req.user.id]
+        ) as any[];
+        const orderCount = Number(orderRows?.[0]?.cnt || 0);
+        if (orderCount > 0) {
+            res.status(409).json({
+                code: 'CLIENT_HAS_ORDERS',
+                orderCount,
+                error: `Este cliente possui ${orderCount} encomenda(s) registrada(s) e não pode ser excluído para preservar seu histórico financeiro. Você pode arquivá-lo.`
+            });
+            return;
+        }
+
         const result = await query('DELETE FROM clients WHERE id = ? AND user_id = ?', [id, req.user.id]) as ResultSetHeader;
         if (!result || result.affectedRows === 0) {
             res.status(404).json({ error: 'Cliente não encontrado ou já foi excluído.' });
             return;
         }
         res.json({ success: true, deletedId: Number(id) });
-    } catch (err) {
+    } catch (err: any) {
+        if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+            res.status(409).json({
+                code: 'CLIENT_HAS_ORDERS',
+                error: 'Este cliente possui encomendas vinculadas e não pode ser excluído. Você pode arquivá-lo.'
+            });
+            return;
+        }
         console.error('[DELETE CLIENT ERROR]', err);
         res.status(500).json({ error: 'Erro ao excluir cliente.' });
     }

@@ -445,6 +445,12 @@ export const deleteOrder = async (req: AuthRequest, res: Response): Promise<void
             [req.params.id]
         );
 
+        // Remover lançamentos financeiros vinculados a esta encomenda (ex.: sinal pago antes de excluir) para não deixar órfãos
+        await conn.execute(
+            'DELETE FROM transactions WHERE user_id = ? AND notes LIKE ?',
+            [req.user?.id, `%[ORDER_PAYMENT:${req.params.id}:%`]
+        );
+
         // Excluir a encomenda (Os itens em order_items serão excluídos automaticamente pelo ON DELETE CASCADE do banco de dados)
         await conn.execute(
             'DELETE FROM orders WHERE id = ? AND user_id = ?',

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { User, Plus, PencilSimple, Trash, Phone, EnvelopeSimple, MapPin, MagnifyingGlass, WarningCircle, ShoppingBag, CurrencyDollar, CalendarBlank } from '@phosphor-icons/react';
+import { User, Plus, PencilSimple, Trash, Archive, ArrowCounterClockwise, Phone, EnvelopeSimple, MapPin, MagnifyingGlass, WarningCircle, ShoppingBag, CurrencyDollar, CalendarBlank } from '@phosphor-icons/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/ui/PageHeader';
@@ -14,6 +14,7 @@ interface Client {
   phone: string | null;
   email: string | null;
   address: string | null;
+  is_archived?: number | boolean;
   order_count?: number;
   total_spent?: number;
   last_order_date?: string;
@@ -36,8 +37,9 @@ export default function Clients() {
 
   // Modal de confirmação de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [clientToDelete, setClientToDelete] = useState<{ id: number; name: string } | null>(null);
+  const [clientToDelete, setClientToDelete] = useState<{ id: number; name: string; orderCount: number; isArchived: boolean } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [formData, setFormData] = useState({
     id: 0,
     name: '',
@@ -85,8 +87,29 @@ export default function Clients() {
   };
 
   const openDeleteModal = (client: Client) => {
-    setClientToDelete({ id: client.id, name: client.name });
+    setClientToDelete({
+      id: client.id,
+      name: client.name,
+      orderCount: Number(client.order_count || 0),
+      isArchived: Boolean(client.is_archived)
+    });
     setDeleteModalOpen(true);
+  };
+
+  const handleArchiveToggle = async (client: { id: number; name: string }, archive: boolean) => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await axios.patch(`/api/clients/${client.id}/archive`, { is_archived: archive });
+      await fetchClients();
+      toast.success(archive ? `Cliente "${client.name}" arquivado.` : `Cliente "${client.name}" reativado.`);
+      setDeleteModalOpen(false);
+      setClientToDelete(null);
+    } catch (error) {
+      toast.error(getApiError(error, 'Erro ao atualizar cliente'));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -97,12 +120,20 @@ export default function Clients() {
       setClients(prev => prev.filter(c => c.id !== clientToDelete.id));
       await fetchClients();
       toast.success(`Cliente "${clientToDelete.name}" excluído com sucesso!`);
-    } catch (error) {
-      toast.error(getApiError(error, 'Erro ao excluir cliente'));
-    } finally {
-      setDeleting(false);
       setDeleteModalOpen(false);
       setClientToDelete(null);
+    } catch (error: any) {
+      if (error?.response?.status === 409 && error?.response?.data?.code === 'CLIENT_HAS_ORDERS') {
+        const cnt = Number(error?.response?.data?.orderCount || clientToDelete.orderCount || 1);
+        setClientToDelete(prev => prev ? { ...prev, orderCount: cnt } : prev);
+        toast.error(getApiError(error, 'Cliente possui encomendas e não pode ser excluído.'));
+      } else {
+        toast.error(getApiError(error, 'Erro ao excluir cliente'));
+        setDeleteModalOpen(false);
+        setClientToDelete(null);
+      }
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -163,11 +194,17 @@ export default function Clients() {
   };
 
   const normalizedSearch = searchTerm.toLowerCase();
-  const filteredClients = clients.filter(client =>
-    (client.name ?? '').toLowerCase().includes(normalizedSearch) ||
-    (client.email ?? '').toLowerCase().includes(normalizedSearch) ||
-    (client.phone ?? '').includes(searchTerm)
-  );
+  const activeCount = clients.filter(c => !c.is_archived).length;
+  const archivedCount = clients.filter(c => Boolean(c.is_archived)).length;
+  const filteredClients = clients.filter(client => {
+    const matchesArchive = showArchived ? Boolean(client.is_archived) : !client.is_archived;
+    if (!matchesArchive) return false;
+    return (
+      (client.name ?? '').toLowerCase().includes(normalizedSearch) ||
+      (client.email ?? '').toLowerCase().includes(normalizedSearch) ||
+      (client.phone ?? '').includes(searchTerm)
+    );
+  });
 
   if (loading) return <LoadingSpinner message="Carregando clientes..." />;
 
@@ -183,15 +220,33 @@ export default function Clients() {
         }}
       />
 
-      <div className="relative">
-        <MagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--ad-text-muted)]" size={20} />
-        <input
-          type="text"
-          placeholder="Buscar por nome, email ou telefone..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-12 pr-4 py-3 rounded-md border border-[var(--ad-border)] bg-[var(--ad-surface)] focus:border-[var(--ad-primary)] outline-none transition-colors text-sm font-medium"
-        />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <MagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--ad-text-muted)]" size={20} />
+          <input
+            type="text"
+            placeholder="Buscar por nome, email ou telefone..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-12 pr-4 py-3 rounded-md border border-[var(--ad-border)] bg-[var(--ad-surface)] focus:border-[var(--ad-primary)] outline-none transition-colors text-sm font-medium"
+          />
+        </div>
+        <div className="inline-flex rounded-md border border-[var(--ad-border)] bg-[var(--ad-surface)] p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setShowArchived(false)}
+            className={`px-3 py-2 rounded text-xs font-semibold transition-colors ${!showArchived ? 'bg-[var(--ad-primary)] text-white' : 'text-[var(--ad-text-secondary)] hover:text-[var(--ad-text)]'}`}
+          >
+            Ativos ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowArchived(true)}
+            className={`px-3 py-2 rounded text-xs font-semibold transition-colors ${showArchived ? 'bg-[var(--ad-primary)] text-white' : 'text-[var(--ad-text-secondary)] hover:text-[var(--ad-text)]'}`}
+          >
+            Arquivados ({archivedCount})
+          </button>
+        </div>
       </div>
 
       {filteredClients.length === 0 ? (
@@ -221,6 +276,15 @@ export default function Clients() {
                     className="p-1.5 text-[var(--ad-text-muted)] hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                   >
                     <PencilSimple size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleArchiveToggle(client, !client.is_archived)}
+                    aria-label={client.is_archived ? `Reativar ${client.name}` : `Arquivar ${client.name}`}
+                    title={client.is_archived ? `Reativar ${client.name}` : `Arquivar ${client.name}`}
+                    className="p-1.5 text-[var(--ad-text-muted)] hover:text-amber-600 hover:bg-amber-50 rounded-md transition-colors"
+                  >
+                    {client.is_archived ? <ArrowCounterClockwise size={16} /> : <Archive size={16} />}
                   </button>
                   <button
                     type="button"
@@ -424,31 +488,64 @@ export default function Clients() {
               exit={{ scale: 0.95, opacity: 0 }}
               className="bg-[var(--ad-surface)] rounded-xl shadow-xl max-w-sm w-full p-6 text-center"
             >
-              <Trash size={32} className="text-red-500 mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-[var(--ad-text)]">Excluir Cliente?</h3>
-              <p className="text-sm text-[var(--ad-text-secondary)] mt-1 mb-6">
-                Esta ação não pode ser desfeita. <strong>{clientToDelete?.name}</strong> será removido permanentemente do cadastro.
-              </p>
+              {clientToDelete && clientToDelete.orderCount > 0 ? (
+                <>
+                  <WarningCircle size={32} className="text-amber-500 mx-auto mb-3" />
+                  <h3 className="text-base font-semibold text-[var(--ad-text)]">Cliente possui histórico</h3>
+                  <p className="text-sm text-[var(--ad-text-secondary)] mt-1 mb-6">
+                    <strong>{clientToDelete.name}</strong> possui <strong>{clientToDelete.orderCount} encomenda(s)</strong> registrada(s) e não pode ser excluído para preservar seu histórico financeiro. Você pode arquivá-lo para ocultá-lo da lista ativa.
+                  </p>
+                  <div className="flex gap-3 w-full">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setDeleteModalOpen(false)}
+                      className="flex-1 px-4 py-2 text-[var(--ad-text-secondary)] bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-md hover:bg-[var(--ad-surface-alt)] font-medium text-xs transition-colors disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    {!clientToDelete.isArchived && (
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => handleArchiveToggle(clientToDelete, true)}
+                        className="flex-1 px-4 py-2 text-white bg-amber-600 rounded-md hover:bg-amber-700 font-medium text-xs transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+                      >
+                        <Archive size={14} />
+                        {deleting ? 'Arquivando...' : 'Arquivar Cliente'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Trash size={32} className="text-red-500 mx-auto mb-3" />
+                  <h3 className="text-base font-semibold text-[var(--ad-text)]">Excluir Cliente?</h3>
+                  <p className="text-sm text-[var(--ad-text-secondary)] mt-1 mb-6">
+                    Esta ação não pode ser desfeita. <strong>{clientToDelete?.name}</strong> será removido permanentemente do cadastro.
+                  </p>
 
-              <div className="flex gap-3 w-full">
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => setDeleteModalOpen(false)}
-                  className="flex-1 px-4 py-2 text-[var(--ad-text-secondary)] bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-md hover:bg-[var(--ad-surface-alt)] font-medium text-xs transition-colors disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={handleDelete}
-                  className="flex-1 px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 font-medium text-xs transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
-                >
-                  <Trash size={14} />
-                  {deleting ? 'Excluindo...' : 'Sim, Excluir'}
-                </button>
-              </div>
+                  <div className="flex gap-3 w-full">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setDeleteModalOpen(false)}
+                      className="flex-1 px-4 py-2 text-[var(--ad-text-secondary)] bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-md hover:bg-[var(--ad-surface-alt)] font-medium text-xs transition-colors disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={handleDelete}
+                      className="flex-1 px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 font-medium text-xs transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+                    >
+                      <Trash size={14} />
+                      {deleting ? 'Excluindo...' : 'Sim, Excluir'}
+                    </button>
+                  </div>
+                </>
+              )}
             </motion.div>
           </div>
         )}
