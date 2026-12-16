@@ -5,6 +5,8 @@ import { User, Plus, PencilSimple, Trash, Phone, EnvelopeSimple, MapPin, Magnify
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/ui/PageHeader';
+import { getApiError } from '../utils/apiError';
+import { formatCurrency } from '../utils/format';
 
 interface Client {
   id: number;
@@ -34,7 +36,8 @@ export default function Clients() {
 
   // Modal de confirmação de exclusão
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [clientToDelete, setClientToDelete] = useState<number | null>(null);
+  const [clientToDelete, setClientToDelete] = useState<{ id: number; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [formData, setFormData] = useState({
     id: 0,
     name: '',
@@ -71,33 +74,47 @@ export default function Clients() {
       resetForm();
       toast.success('Cliente salvo com sucesso!');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (error) {
-      toast.error('Erro ao salvar cliente');
+    } catch (error: any) {
+      const apiErrors = error?.response?.data?.errors;
+      if (Array.isArray(apiErrors) && apiErrors.length > 0) {
+        toast.error(apiErrors.map((e: any) => e.message).join(' · '));
+      } else {
+        toast.error(getApiError(error, 'Erro ao salvar cliente'));
+      }
     }
   };
 
-  const openDeleteModal = (id: number) => {
-    setClientToDelete(id);
+  const openDeleteModal = (client: Client) => {
+    setClientToDelete({ id: client.id, name: client.name });
     setDeleteModalOpen(true);
   };
 
   const handleDelete = async () => {
-    if (!clientToDelete) return;
+    if (!clientToDelete || deleting) return;
+    setDeleting(true);
     try {
-      await axios.delete(`/api/clients/${clientToDelete}`);
-      fetchClients();
-      toast.success('Cliente excluído com sucesso!');
+      await axios.delete(`/api/clients/${clientToDelete.id}`);
+      setClients(prev => prev.filter(c => c.id !== clientToDelete.id));
+      await fetchClients();
+      toast.success(`Cliente "${clientToDelete.name}" excluído com sucesso!`);
     } catch (error) {
-      toast.error('Erro ao excluir cliente');
+      toast.error(getApiError(error, 'Erro ao excluir cliente'));
     } finally {
+      setDeleting(false);
       setDeleteModalOpen(false);
       setClientToDelete(null);
     }
   };
 
   const handleEdit = (client: Client) => {
-    setFormData(client);
-    setAddressDetails({ base: client.address, number: '' });
+    setFormData({
+      id: client.id,
+      name: client.name || '',
+      phone: client.phone || '',
+      email: client.email || '',
+      address: client.address || ''
+    });
+    setAddressDetails({ base: client.address || '', number: '' });
     setIsModalOpen(true);
   };
 
@@ -195,15 +212,21 @@ export default function Clients() {
                 <div className="p-2 bg-[var(--ad-surface-alt)] rounded-md text-[var(--ad-text-secondary)] border border-[var(--ad-border-subtle)]">
                   <User size={20} />
                 </div>
-                <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
                   <button
+                    type="button"
                     onClick={() => handleEdit(client)}
+                    aria-label={`Editar ${client.name}`}
+                    title={`Editar ${client.name}`}
                     className="p-1.5 text-[var(--ad-text-muted)] hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                   >
                     <PencilSimple size={16} />
                   </button>
                   <button
-                    onClick={() => openDeleteModal(client.id)}
+                    type="button"
+                    onClick={() => openDeleteModal(client)}
+                    aria-label={`Excluir ${client.name}`}
+                    title={`Excluir ${client.name}`}
                     className="p-1.5 text-[var(--ad-text-muted)] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                   >
                     <Trash size={16} />
@@ -222,8 +245,8 @@ export default function Clients() {
                   </div>
                   <div className="text-center p-2 bg-[var(--ad-surface-alt)] rounded-md border border-[var(--ad-border-subtle)]">
                     <p className="text-[10px] uppercase font-semibold text-[var(--ad-text-muted)] tracking-wider">Total Gasto</p>
-                    <p className="font-semibold text-[var(--ad-text)] text-xs truncate" title={`R$ ${Number(client.total_spent || 0).toFixed(0)}`}>
-                      R$ {Number(client.total_spent || 0).toFixed(0)}
+                    <p className="font-semibold text-[var(--ad-text)] text-xs truncate tabular-nums" title={formatCurrency(Number(client.total_spent || 0))}>
+                      {formatCurrency(Number(client.total_spent || 0))}
                     </p>
                   </div>
                   <div className="text-center p-2 bg-[var(--ad-surface-alt)] rounded-md border border-[var(--ad-border-subtle)]">
@@ -404,22 +427,26 @@ export default function Clients() {
               <Trash size={32} className="text-red-500 mx-auto mb-3" />
               <h3 className="text-base font-semibold text-[var(--ad-text)]">Excluir Cliente?</h3>
               <p className="text-sm text-[var(--ad-text-secondary)] mt-1 mb-6">
-                Esta ação não pode ser desfeita. O cliente será removido permanentemente do cadastro.
+                Esta ação não pode ser desfeita. <strong>{clientToDelete?.name}</strong> será removido permanentemente do cadastro.
               </p>
 
               <div className="flex gap-3 w-full">
                 <button
+                  type="button"
+                  disabled={deleting}
                   onClick={() => setDeleteModalOpen(false)}
-                  className="flex-1 px-4 py-2 text-[var(--ad-text-secondary)] bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-md hover:bg-[var(--ad-surface-alt)] font-medium text-xs transition-colors"
+                  className="flex-1 px-4 py-2 text-[var(--ad-text-secondary)] bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-md hover:bg-[var(--ad-surface-alt)] font-medium text-xs transition-colors disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
+                  type="button"
+                  disabled={deleting}
                   onClick={handleDelete}
-                  className="flex-1 px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 font-medium text-xs transition-colors flex items-center justify-center gap-1"
+                  className="flex-1 px-4 py-2 text-white bg-red-600 rounded-md hover:bg-red-700 font-medium text-xs transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
                 >
                   <Trash size={14} />
-                  Sim, Excluir
+                  {deleting ? 'Excluindo...' : 'Sim, Excluir'}
                 </button>
               </div>
             </motion.div>

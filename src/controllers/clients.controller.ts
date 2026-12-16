@@ -66,9 +66,14 @@ export const updateClient = async (req: AuthRequest, res: Response): Promise<voi
 export const deleteClient = async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
     try {
-        await query('DELETE FROM clients WHERE id = ? AND user_id = ?', [id, req.user.id]);
-        res.json({ success: true });
+        const result = await query('DELETE FROM clients WHERE id = ? AND user_id = ?', [id, req.user.id]) as ResultSetHeader;
+        if (!result || result.affectedRows === 0) {
+            res.status(404).json({ error: 'Cliente não encontrado ou já foi excluído.' });
+            return;
+        }
+        res.json({ success: true, deletedId: Number(id) });
     } catch (err) {
-        res.status(500).json({ error: 'Failed to delete client' });
+        console.error('[DELETE CLIENT ERROR]', err);
+        res.status(500).json({ error: 'Erro ao excluir cliente.' });
     }
 };
