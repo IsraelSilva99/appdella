@@ -46,6 +46,7 @@ import { CupcakeIcon } from './CupcakeIcon';
 import NotificationCenter from './NotificationCenter';
 import { useRealtime } from '../hooks/useRealtime';
 import AnimatedLucideIcon, { AnimationType } from './ui/AnimatedIcon';
+import { resolveSavedMenuOrder } from '../shared/menuConfig';
 
 const currentVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
 
@@ -56,6 +57,7 @@ interface NavItem {
   path?: string;
   onClick?: () => void;
   children?: NavItem[];
+  proOnly?: boolean;
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -141,42 +143,44 @@ export default function Layout({ children }: { children: ReactNode }) {
   };
 
   let navItems: NavItem[] = [
-    // 1. O Meu Dia (Cheguei para trabalhar)
+    // 1. Início
     { icon: Home, animation: 'bounce', label: 'Início', path: '/' },
-    { icon: Calendar, animation: 'wiggle', label: 'Agenda', path: '/calendar' },
-    { icon: ShoppingBag, animation: 'tilt', label: 'Pedidos Online', path: '/online-orders' },
 
-    // 2. Preparação & Produção (Hora de ir para a cozinha)
+    // 2. Custos e Preços (Precificação — primeiro passo da confeiteira)
+    {
+      icon: Scale,
+      animation: 'tilt',
+      label: 'Custos e Preços',
+      children: [
+        { icon: Wheat, animation: 'float', label: 'Ingredientes', path: '/ingredients' },
+        { icon: BookOpen, animation: 'wiggle', label: 'Receitas e Preços', path: '/recipes' },
+        { icon: BadgeDollarSign, animation: 'bounce', label: 'Meus Custos Fixos', path: '/costs' },
+        { icon: Calculator, animation: 'pulse', label: 'Calculadora de Festa', path: '/calculator' },
+        { icon: Sparkles, animation: 'spin', label: 'Chefe IA (ajuda com receitas)', path: '/ai-chef', proOnly: true },
+      ]
+    },
+
+    // 3. Agenda de Encomendas & Pedidos Online
+    { icon: Calendar, animation: 'wiggle', label: 'Agenda de Encomendas', path: '/calendar' },
+    { icon: ShoppingBag, animation: 'tilt', label: 'Pedidos Online', path: '/online-orders', proOnly: true },
+
+    // 4. Produção do Dia
     {
       icon: ChefHat,
       animation: 'tilt',
-      label: 'Preparação & Produção',
+      label: 'Produção do Dia',
       children: [
-        { icon: Layers, animation: 'pulse', label: 'Lotes de Produção', path: '/production' },
+        { icon: Layers, animation: 'pulse', label: 'O que produzir hoje', path: '/production' },
         { icon: ShoppingCart, animation: 'bounce', label: 'Lista de Compras', path: '/shopping-list' },
         { icon: Boxes, animation: 'float', label: 'Estoque', path: '/stock' },
       ]
     },
 
-    // 3. Precificação (O cérebro do AppDella)
-    {
-      icon: Scale,
-      animation: 'tilt',
-      label: 'Precificação',
-      children: [
-        { icon: BookOpen, animation: 'wiggle', label: 'Fichas Técnicas (Receitas)', path: '/recipes' },
-        { icon: Wheat, animation: 'float', label: 'Insumos & Custos', path: '/ingredients' },
-        { icon: BadgeDollarSign, animation: 'bounce', label: 'Gestão de Custos', path: '/costs' },
-        { icon: Calculator, animation: 'pulse', label: 'Calculadora de Eventos', path: '/calculator' },
-        { icon: Sparkles, animation: 'spin', label: 'Chefe IA', path: '/ai-chef' },
-      ]
-    },
-
-    // 4. Minha Vitrine & Vendas (Atraindo clientes)
+    // 5. Minha Vitrine
     {
       icon: Store,
       animation: 'bounce',
-      label: 'Minha Vitrine & Vendas',
+      label: 'Minha Vitrine',
       children: [
         { icon: UtensilsCrossed, animation: 'tilt', label: 'Meu Cardápio', path: '/menu-builder' },
         { icon: TicketPercent, animation: 'swing', label: 'Cupons de Desconto', path: '/coupons' },
@@ -184,52 +188,52 @@ export default function Layout({ children }: { children: ReactNode }) {
       ]
     },
 
-    // 5. Fechamento de Caixa (Fim do expediente)
+    // 6. Meu Dinheiro
     {
       icon: CircleDollarSign,
       animation: 'float',
-      label: 'Fechamento de Caixa',
+      label: 'Meu Dinheiro',
       children: [
         { icon: TrendingUp, animation: 'float', label: 'Financeiro', path: '/financial' },
-        { icon: Link2, animation: 'tilt', label: 'Links Livres', path: '/payment-links' },
+        { icon: Link2, animation: 'tilt', label: 'Cobrar Cliente (link Pix)', path: '/payment-links' },
         { icon: FileText, animation: 'wiggle', label: 'Relatórios', path: '/reports' },
       ]
     },
 
-    // 6. Apoio & Configurações (A base do sistema)
+    // 7. Comunidade, Ajuda, Ajustes e Perfil
+    { icon: HeartHandshake, animation: 'pulse', label: 'Comunidade', path: '/community' },
+    {
+      icon: GraduationCap,
+      animation: 'tilt',
+      label: 'Ajuda',
+      children: [
+        { icon: GraduationCap, animation: 'tilt', label: 'Aulas e Dicas', path: '/training' },
+      ]
+    },
     {
       icon: Settings,
       animation: 'spin',
-      label: 'Apoio & Configurações',
+      label: 'Ajustes',
       children: [
-        { icon: Settings, animation: 'spin', label: 'Config. Gerais', path: '/settings' },
-        { icon: Store, animation: 'bounce', label: 'Config. Loja', path: '/store-settings' },
+        { icon: Store, animation: 'bounce', label: 'Dados da Loja e Entrega', path: '/store-settings' },
+        { icon: Settings, animation: 'spin', label: 'Sistema e Integrações', path: '/settings' },
         { icon: Tag, animation: 'swing', label: 'Categorias', path: '/categories' },
-        { icon: GraduationCap, animation: 'tilt', label: 'Treinamento', path: '/training' },
       ]
     },
-    { icon: HeartHandshake, animation: 'pulse', label: 'Comunidade', path: '/community' },
     { icon: UserIcon, animation: 'float', label: 'Meu Perfil', path: '/profile' },
   ];
 
-  // Reordenar os itens de acordo com o localStorage
+  // Reordenar os itens de acordo com o localStorage (preservando personalizações e migrando nomes legados)
   if (user?.id) {
-    try {
-      const savedOrderStr = localStorage.getItem(`appdella_menu_order_${user.id}`);
-      if (savedOrderStr) {
-        const savedOrder = JSON.parse(savedOrderStr) as string[];
-        navItems.sort((a, b) => {
-          const indexA = savedOrder.indexOf(a.label);
-          const indexB = savedOrder.indexOf(b.label);
-          if (indexA === -1 && indexB === -1) return 0;
-          if (indexA === -1) return 1;
-          if (indexB === -1) return -1;
-          return indexA - indexB;
-        });
-      }
-    } catch (e) {
-      console.error('Failed to parse menu order', e);
-    }
+    const savedOrder = resolveSavedMenuOrder(user.id);
+    navItems.sort((a, b) => {
+      const indexA = savedOrder.indexOf(a.label);
+      const indexB = savedOrder.indexOf(b.label);
+      if (indexA === -1 && indexB === -1) return 0;
+      if (indexA === -1) return 1;
+      if (indexB === -1) return -1;
+      return indexA - indexB;
+    });
   }
 
   if (user?.is_admin) {
@@ -238,15 +242,15 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   const getTourId = (label: string) => {
     if (label === 'Início') return 'nav-inicio';
-    if (label === 'Precificação') return 'nav-cadastros';
-    if (label === 'Calculadora de Eventos') return 'nav-calculator';
-    if (label === 'Preparação & Produção') return 'nav-producao';
-    if (label === 'Agenda') return 'nav-agenda';
-    if (label === 'Fechamento de Caixa') return 'nav-financeiro';
+    if (label === 'Custos e Preços') return 'nav-precificacao';
+    if (label === 'Calculadora de Festa') return 'nav-calculator';
+    if (label === 'Produção do Dia') return 'nav-producao';
+    if (label === 'Agenda de Encomendas') return 'nav-agenda';
+    if (label === 'Meu Dinheiro') return 'nav-financeiro';
     if (label === 'Relatórios') return 'nav-relatorios';
-    if (label === 'Minha Vitrine & Vendas') return 'nav-loja';
-    if (label === 'Apoio & Configurações') return 'nav-settings';
-    if (label === 'Treinamento') return 'nav-treinamento';
+    if (label === 'Minha Vitrine') return 'nav-loja';
+    if (label === 'Ajustes') return 'nav-settings';
+    if (label === 'Ajuda') return 'nav-treinamento';
     if (label === 'Comunidade') return 'nav-comunidade';
     if (label === 'Meu Perfil') return 'nav-perfil';
     return undefined;
@@ -281,7 +285,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             data-tour={getTourId(item.label)}
             title={isCollapsed ? item.label : undefined}
             className={clsx(
-              'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] font-medium transition-all group select-none',
+              'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] leading-snug font-medium transition-all group select-none',
               hasActiveChildren
                 ? 'bg-[var(--ad-primary-light)] text-[var(--ad-primary)] font-semibold shadow-[0_2px_8px_rgba(255,112,160,0.12)]'
                 : 'text-[var(--ad-text-secondary)] hover:bg-[var(--ad-surface-alt)] hover:text-[var(--ad-text)]',
@@ -291,7 +295,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <AnimatedLucideIcon
               icon={IconComponent}
               animation={animation}
-              size={18}
+              size={19}
               strokeWidth={hasActiveChildren ? 2.3 : 1.9}
               isActive={hasActiveChildren}
               className={clsx(
@@ -301,7 +305,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             />
             {!isCollapsed && (
               <>
-                <span className="truncate text-left flex-1 tracking-[-0.01em]">{item.label}</span>
+                <span className="text-left flex-1 tracking-[-0.01em] whitespace-normal">{item.label}</span>
                 <div className="ml-auto text-[var(--ad-text-muted)] group-hover:text-[var(--ad-text-secondary)] transition-transform duration-200">
                   {isExpanded ? (
                     <ChevronDown size={15} strokeWidth={2.2} className={hasActiveChildren ? 'text-[var(--ad-primary)]' : ''} />
@@ -339,8 +343,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         data-tour={getTourId(item.label)}
         title={isCollapsed ? item.label : undefined}
         className={clsx(
-          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13.5px] transition-all group relative my-0.5 select-none',
-          isChild ? 'py-2 text-[13px]' : '',
+          'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] leading-snug transition-all group relative my-0.5 select-none',
+          isChild ? 'py-2 text-[13.5px]' : '',
           isActive
             ? 'bg-[var(--ad-primary-light)] text-[var(--ad-primary)] font-semibold shadow-[0_2px_8px_rgba(255,112,160,0.12)]'
             : 'text-[var(--ad-text-secondary)] hover:bg-[var(--ad-surface-alt)] hover:text-[var(--ad-text)] font-normal',
@@ -358,7 +362,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <AnimatedLucideIcon
           icon={IconComponent}
           animation={animation}
-          size={isChild ? 16 : 18}
+          size={isChild ? 17 : 19}
           strokeWidth={isActive ? 2.3 : 1.9}
           isActive={isActive}
           className={clsx(
@@ -366,7 +370,14 @@ export default function Layout({ children }: { children: ReactNode }) {
             isActive ? 'text-[var(--ad-primary)]' : 'text-[var(--ad-text-muted)] group-hover:text-[var(--ad-text-secondary)]'
           )}
         />
-        {!isCollapsed && <span className="truncate tracking-[-0.01em]">{item.label}</span>}
+        {!isCollapsed && (
+          <span className="flex-1 text-left tracking-[-0.01em] whitespace-normal">{item.label}</span>
+        )}
+        {!isCollapsed && item.proOnly && !user?.is_pro && (
+          <span className="ml-auto flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+            PRO
+          </span>
+        )}
         {showBadge && (
           <span className={clsx(
             "bg-[var(--ad-primary)] text-white text-[10px] font-semibold rounded-full flex items-center justify-center shadow-sm",
@@ -384,7 +395,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       {/* Sidebar Desktop */}
       <aside className={clsx(
         "hidden md:flex flex-col bg-[var(--ad-surface)] border-r border-[var(--ad-border)] z-20 md:sticky md:top-0 md:h-screen transition-all duration-300 ease-in-out shadow-[1px_0_10px_rgba(40,25,15,0.02)]",
-        isCollapsed ? "w-20" : "w-64"
+        isCollapsed ? "w-20" : "w-72"
       )}>
         <div className={clsx("p-5 shrink-0 flex flex-col gap-4 border-b border-[var(--ad-border-subtle)]", isCollapsed && "items-center !p-3")}>
           <div className="flex items-center justify-between w-full">

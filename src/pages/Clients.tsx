@@ -279,33 +279,33 @@ export default function Clients() {
                 <div className="p-2 bg-[var(--ad-surface-alt)] rounded-md text-[var(--ad-text-secondary)] border border-[var(--ad-border-subtle)]">
                   <User size={20} />
                 </div>
-                <div className="flex gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
                   <button
                     type="button"
                     onClick={() => handleEdit(client)}
                     aria-label={`Editar ${client.name}`}
                     title={`Editar ${client.name}`}
-                    className="p-1.5 text-[var(--ad-text-muted)] hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                    className="p-2 text-[var(--ad-text-secondary)] hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                   >
-                    <PencilSimple size={16} />
+                    <PencilSimple size={18} />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleArchiveToggle(client, !client.is_archived)}
                     aria-label={client.is_archived ? `Reativar ${client.name}` : `Arquivar ${client.name}`}
                     title={client.is_archived ? `Reativar ${client.name}` : `Arquivar ${client.name}`}
-                    className="p-1.5 text-[var(--ad-text-muted)] hover:text-amber-600 hover:bg-amber-50 rounded-md transition-colors"
+                    className="p-2 text-[var(--ad-text-secondary)] hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                   >
-                    {client.is_archived ? <ArrowCounterClockwise size={16} /> : <Archive size={16} />}
+                    {client.is_archived ? <ArrowCounterClockwise size={18} /> : <Archive size={18} />}
                   </button>
                   <button
                     type="button"
                     onClick={() => openDeleteModal(client)}
                     aria-label={`Excluir ${client.name}`}
                     title={`Excluir ${client.name}`}
-                    className="p-1.5 text-[var(--ad-text-muted)] hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                    className="p-2 text-[var(--ad-text-secondary)] hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   >
-                    <Trash size={16} />
+                    <Trash size={18} />
                   </button>
                 </div>
               </div>
