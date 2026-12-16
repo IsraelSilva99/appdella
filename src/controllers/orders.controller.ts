@@ -301,16 +301,16 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
 };
 
 async function revertCompletedBatchesForOrder(conn: any, userId: number, orderId: number): Promise<void> {
-    const [completedBatches] = await conn.execute<RowDataPacket[]>(
+    const [completedBatches] = await conn.execute(
         "SELECT id FROM production_batches WHERE order_id = ? AND user_id = ? AND status = 'concluido' FOR UPDATE",
         [orderId, userId]
-    );
+    ) as RowDataPacket[][];
     for (const batch of completedBatches) {
         const batchId = Number(batch.id);
-        const [batchMovements] = await conn.execute<RowDataPacket[]>(
+        const [batchMovements] = await conn.execute(
             "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND batch_id = ? AND type = 'OUT' AND reversed_at IS NULL",
             [userId, batchId]
-        );
+        ) as RowDataPacket[][];
         for (const mv of batchMovements) {
             const qty = Number(mv.quantity) || 0;
             if (qty <= 0) continue;
