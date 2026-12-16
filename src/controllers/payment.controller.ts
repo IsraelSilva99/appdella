@@ -696,3 +696,36 @@ export const getStandaloneLinks = async (req: Request, res: Response) => {
     }
 };
 
+export const deleteStandaloneLink = async (req: Request, res: Response) => {
+    try {
+        const userId = (req as any).user.id;
+        const linkId = Number(req.params.id);
+        if (!Number.isInteger(linkId) || linkId <= 0) {
+            return res.status(400).json({ error: 'ID de link inválido.' });
+        }
+
+        const [rows] = await pool.query(
+            'SELECT id, status FROM standalone_payment_links WHERE id = ? AND user_id = ?',
+            [linkId, userId]
+        ) as any[];
+
+        if (!rows || rows.length === 0) {
+            return res.status(404).json({ error: 'Link não encontrado.' });
+        }
+
+        if (rows[0].status === 'paid') {
+            return res.status(400).json({ error: 'Links já pagos não podem ser excluídos para manter seu histórico financeiro.' });
+        }
+
+        await pool.query(
+            'DELETE FROM standalone_payment_links WHERE id = ? AND user_id = ?',
+            [linkId, userId]
+        );
+
+        res.json({ success: true });
+    } catch (error: any) {
+        console.error('Erro ao excluir link avulso:', error);
+        res.status(500).json({ error: 'Erro ao excluir link de pagamento' });
+    }
+};
+

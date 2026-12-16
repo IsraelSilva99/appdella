@@ -150,8 +150,15 @@ export function validateClient(data: any) {
         errors.push({ field: 'email', message: 'Email inválido' });
     }
     if (data.address != null && typeof data.address !== 'string') errors.push({ field: 'address', message: 'Endereço inválido' });
-    if (data.phone != null && typeof data.phone !== 'string') {
-        errors.push({ field: 'phone', message: 'Telefone inválido' });
+    if (data.phone != null) {
+        if (typeof data.phone !== 'string') {
+            errors.push({ field: 'phone', message: 'Telefone inválido' });
+        } else {
+            const digits = data.phone.replace(/\D/g, '');
+            if (digits.length > 0 && (digits.length < 10 || digits.length > 11)) {
+                errors.push({ field: 'phone', message: 'Telefone deve ter 10 ou 11 dígitos (com DDD)' });
+            }
+        }
     }
     return errors;
 }

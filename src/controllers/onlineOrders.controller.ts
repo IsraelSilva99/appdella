@@ -308,15 +308,19 @@ export const listOnlineOrders = async (req: AuthRequest, res: Response): Promise
         const status = req.query.status as string;
         const { page, limit, offset } = onlineOrderPagination(req.query);
 
-        let queryStr = 'SELECT * FROM online_orders WHERE user_id = ?';
+        let queryStr = `
+            SELECT o.*,
+                   (SELECT COUNT(*) FROM online_order_items oi WHERE oi.online_order_id = o.id) AS items_count
+            FROM online_orders o
+            WHERE o.user_id = ?`;
         const params: any[] = [req.user.id];
 
         if (status && status !== 'all') {
-            queryStr += ' AND status = ?';
+            queryStr += ' AND o.status = ?';
             params.push(status);
         }
 
-        queryStr += ` ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`;
+        queryStr += ` ORDER BY o.created_at DESC LIMIT ${limit} OFFSET ${offset}`;
 
         const [orders] = await pool.query(queryStr, params);
 

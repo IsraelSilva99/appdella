@@ -547,13 +547,28 @@ export default function Reports() {
     }
   };
 
+  const escapeHtml = (value: unknown): string =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const generateFinancialReport = async () => {
     try {
       const token = localStorage.getItem('token');
+      const [yearStr, monthStr] = financialMonth.split('-');
+      const yearNum = parseInt(yearStr, 10);
+      const monthNum = parseInt(monthStr, 10);
+      const lastDay = new Date(yearNum, monthNum, 0).getDate();
+      const startDate = `${yearStr}-${monthStr}-01`;
+      const endDate = `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
+
       const [summaryRes, transactionsRes] = await Promise.all([
         axios.get('/api/financial/summary', {
           headers: { Authorization: `Bearer ${token}` },
-          params: { month: financialMonth }
+          params: { startDate, endDate }
         }),
         axios.get('/api/financial/transactions', {
           headers: { Authorization: `Bearer ${token}` },
@@ -671,20 +686,20 @@ export default function Reports() {
         <div class="summary-grid">
           <div class="summary-card receitas">
             <div class="summary-label">Total de Receitas</div>
-            <div class="summary-value positive">R$ ${hideValues ? '***' : Number(summary.receitas).toFixed(2)}</div>
+            <div class="summary-value positive">${formatCurrency(Number(summary.receitas || 0), hideValues)}</div>
           </div>
           <div class="summary-card despesas">
             <div class="summary-label">Total de Despesas</div>
-            <div class="summary-value negative">R$ ${hideValues ? '***' : Number(summary.despesas).toFixed(2)}</div>
+            <div class="summary-value negative">${formatCurrency(Number(summary.despesas || 0), hideValues)}</div>
           </div>
           <div class="summary-card lucro">
             <div class="summary-label">Lucro Líquido</div>
-            <div class="summary-value ${Number(summary.lucro) >= 0 ? 'positive' : 'negative'}">R$ ${hideValues ? '***' : Number(summary.lucro).toFixed(2)}</div>
+            <div class="summary-value ${Number(summary.lucro) >= 0 ? 'positive' : 'negative'}">${formatCurrency(Number(summary.lucro || 0), hideValues)}</div>
           </div>
           <div class="summary-card margem">
             <div class="summary-label">Margem de Lucro</div>
             <div class="summary-value">
-              ${hideValues ? '***' : (summary.receitas > 0 ? ((Number(summary.lucro) / Number(summary.receitas)) * 100).toFixed(1) : '0.0')}%
+              ${hideValues ? '***' : (summary.receitas > 0 ? ((Number(summary.lucro) / Number(summary.receitas)) * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0')}%
             </div>
           </div>
         </div>
@@ -704,14 +719,14 @@ export default function Reports() {
               <tr>
                 <td>${new Date(t.transaction_date).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</td>
                 <td>
-                  ${t.description}
-                  ${t.notes ? `<br><small style="color: #666;">${t.notes}</small>` : ''}
+                  ${escapeHtml(t.description)}
+                  ${t.notes ? `<br><small style="color: #666;">${escapeHtml(t.notes)}</small>` : ''}
                 </td>
                 <td>
-                  <span style="color: ${t.category_color || '#666'}">${t.category_name || 'Sem Categoria'}</span>
+                  <span style="color: ${escapeHtml(t.category_color || '#666')}">${escapeHtml(t.category_name || 'Sem Categoria')}</span>
                 </td>
                 <td style="text-align: right; color: ${t.type === 'receita' ? '#10b981' : '#ef4444'}; font-weight: bold;">
-                  ${t.type === 'receita' ? '+' : '-'} R$ ${hideValues ? '***' : Number(t.amount).toFixed(2)}
+                  ${t.type === 'receita' ? '+' : '-'} ${formatCurrency(Number(t.amount || 0), hideValues)}
                 </td>
               </tr>
             `).join('')}

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link as LinkIcon, Copy, CheckCircle, ArrowSquareOut, ArrowsClockwise, CurrencyDollar, Wallet, Clock, WarningCircle, CaretRight, FileText, PaperPlaneRight } from '@phosphor-icons/react';
+import { Link as LinkIcon, Copy, CheckCircle, ArrowSquareOut, ArrowsClockwise, CurrencyDollar, Wallet, Clock, WarningCircle, CaretRight, FileText, PaperPlaneRight, Trash } from '@phosphor-icons/react';
 import axios from 'axios';
 import { useToast } from '../context/ToastContext';
+import { getApiError } from '../utils/apiError';
 
 interface PaymentLink {
   id: number;
@@ -121,6 +122,19 @@ export default function PaymentLinks() {
     setCopied(false);
   };
 
+  const handleDeleteLink = async (link: PaymentLink) => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.delete(`/api/payments/standalone-link/${link.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setLinks(prev => prev.filter(l => l.id !== link.id));
+      toast.success('Link removido com sucesso.');
+    } catch (err) {
+      toast.error(getApiError(err, 'Erro ao remover link.'));
+    }
+  };
+
   return (
     <div className="space-y-6 md:space-y-8 max-w-5xl mx-auto pb-12">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -132,6 +146,11 @@ export default function PaymentLinks() {
           <Wallet size={18} />
           Pagamentos Mercado Pago
         </div>
+      </div>
+
+      <div className="bg-blue-50/70 border border-blue-100 rounded-lg px-4 py-3 text-xs text-blue-800 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span><strong>Taxas e repasse:</strong> seguem diretamente as condições configuradas na sua conta do Mercado Pago (Pix geralmente na hora; cartão conforme seu plano de recebimento).</span>
+        <span><strong>Validade:</strong> o link permanece ativo até ser pago ou removido da lista.</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -363,6 +382,15 @@ export default function PaymentLinks() {
                           >
                             <ArrowSquareOut size={18} />
                           </a>
+                        )}
+                        {link.status !== 'paid' && (
+                          <button
+                            onClick={() => handleDeleteLink(link)}
+                            className="p-2.5 bg-[var(--ad-surface)] border border-[var(--ad-border)] hover:border-red-200 hover:bg-red-50 text-[var(--ad-text-secondary)] hover:text-red-600 rounded-md transition-all shadow-sm active:scale-95 flex items-center justify-center"
+                            title="Remover link pendente"
+                          >
+                            <Trash size={18} />
+                          </button>
                         )}
                       </div>
                     </motion.div>

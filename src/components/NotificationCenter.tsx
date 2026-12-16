@@ -29,6 +29,15 @@ export default function NotificationCenter({ small = false }: { small?: boolean 
         setMounted(true);
     }, []);
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen]);
+
     const fetchNotifications = async () => {
         try {
             const token = localStorage.getItem('token');

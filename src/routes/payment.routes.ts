@@ -1,5 +1,5 @@
 import express from 'express';
-import { createCheckout, handleWebhook, redeemPin, createOrderPreference, createStandalonePreference, getStandaloneLinks } from '../controllers/payment.controller';
+import { createCheckout, handleWebhook, redeemPin, createOrderPreference, createStandalonePreference, getStandaloneLinks, deleteStandaloneLink } from '../controllers/payment.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
 const router = express.Router();
@@ -16,6 +16,7 @@ router.post('/redeem', authenticateToken, redeemPin);
 // Link Avulso (Pagamentos independentes)
 router.post('/standalone-link', authenticateToken, createStandalonePreference);
 router.get('/standalone-link', authenticateToken, getStandaloneLinks);
+router.delete('/standalone-link/:id', authenticateToken, deleteStandaloneLink);
 
 // Webhook (Público, Mercado Pago vai bater aqui)
 router.post('/webhook', handleWebhook);
