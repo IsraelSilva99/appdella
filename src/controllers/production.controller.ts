@@ -248,10 +248,11 @@ let transactionActive = false;
                 baseIngredientsCost += cost;
 
                 await conn.execute(`
-          INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes)
-          VALUES (?, ?, 'OUT', ?, ?)
+          INSERT INTO stock_movements (user_id, batch_id, ingredient_id, type, quantity, notes)
+          VALUES (?, ?, ?, 'OUT', ?, ?)
         `, [
                     req.user.id,
+                    id,
                     ing.ingredient_id,
                     consumedQuantity,
                     `Produção: ${recipe.recipe_name} (Lote #${id})`
@@ -273,10 +274,11 @@ let transactionActive = false;
 
             if (totalProductionCost > 0) {
                 await conn.execute(`
-          INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes)
-          VALUES (?, 'despesa', ?, ?, ?, ?)
+          INSERT INTO transactions (user_id, batch_id, type, amount, description, transaction_date, notes)
+          VALUES (?, ?, 'despesa', ?, ?, ?, ?)
         `, [
                     req.user.id,
+                    id,
                     totalProductionCost.toFixed(2),
                     `Custo de Produção: ${recipe.recipe_name}`,
                     prodDate,

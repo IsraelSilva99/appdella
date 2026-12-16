@@ -50,8 +50,8 @@ export const processOrderCompletion = async (conn: any, orderId: number, userId:
             const totalCost = composition.ingredients.reduce((sum, ing) => sum + ing.quantity * ing.price_unit, 0) + composition.labor_cost + composition.overhead_cost;
             const [recipes] = await conn.execute('SELECT name FROM recipes WHERE id = ? AND user_id = ?', [item.recipe_id, userId]);
             await conn.execute(
-                "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'despesa', ?, ?, CURRENT_DATE(), ?)",
-                [userId, totalCost.toFixed(2), `Custo de Produção Direta: ${recipes[0].name}`, `Pedido #${orderId} - conclusão sem lote`]
+                "INSERT INTO transactions (user_id, order_id, type, amount, description, transaction_date, notes) VALUES (?, ?, 'despesa', ?, ?, CURRENT_DATE(), ?)",
+                [userId, orderId, totalCost.toFixed(2), `Custo de Produção Direta: ${recipes[0].name}`, `Pedido #${orderId} - conclusão sem lote`]
             );
 
             for (const ri of composition.ingredients) {
@@ -60,8 +60,8 @@ export const processOrderCompletion = async (conn: any, orderId: number, userId:
                     [ri.quantity, ri.ingredient_id, userId]
                 );
                 await conn.execute(
-                    'INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, ?, ?)',
-                    [userId, ri.ingredient_id, 'OUT', ri.quantity, `Pedido #${orderId} (conclusão direta)`]
+                    'INSERT INTO stock_movements (user_id, order_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, ?, ?, ?)',
+                    [userId, orderId, ri.ingredient_id, 'OUT', ri.quantity, `Pedido #${orderId} (conclusão direta)`]
                 );
                 totalStockDeducted++;
             }

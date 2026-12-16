@@ -273,8 +273,8 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
             } else if (payment_status === 'pending') {
                 setQuery = "UPDATE orders SET payment_status = ?, paid_at = NULL, down_payment_status = 'pending' WHERE id = ? AND user_id = ?";
                 await conn.execute(
-                    'DELETE FROM transactions WHERE user_id = ? AND notes LIKE ?',
-                    [req.user.id, `%[ORDER_PAYMENT:${req.params.id}:%`]
+                    "DELETE FROM transactions WHERE user_id = ? AND order_id = ? AND idempotency_key LIKE 'order_payment:%'",
+                    [req.user.id, req.params.id]
                 );
             }
             await conn.execute(setQuery, [payment_status, req.params.id, req.user.id]);
@@ -314,11 +314,11 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
             throw new BusinessError('Apenas encomendas concluídas podem ser estornadas.', 400);
         }
 
-        // 1. Reverter apenas as baixas diretas de estoque do ciclo atual desta encomenda
+        // 1. Reverter apenas as baixas diretas de estoque do ciclo atual (usando order_id + reversed_at IS NULL)
         if (order.stock_applied_at) {
             const [movements] = await conn.execute<RowDataPacket[]>(
-                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes = ?",
-                [req.user.id, `Pedido #${orderId} (conclusão direta)`]
+                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND order_id = ? AND type = 'OUT' AND reversed_at IS NULL",
+                [req.user.id, orderId]
             );
             for (const mv of movements) {
                 const qty = Number(mv.quantity) || 0;
@@ -328,17 +328,17 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
                     [qty, mv.ingredient_id, req.user.id]
                 );
                 await conn.execute(
-                    "INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, 'IN', ?, ?)",
-                    [req.user.id, mv.ingredient_id, qty, `Estorno Pedido #${orderId}`]
+                    "INSERT INTO stock_movements (user_id, order_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, 'IN', ?, ?)",
+                    [req.user.id, orderId, mv.ingredient_id, qty, `Estorno Pedido #${orderId}`]
                 );
                 await conn.execute(
-                    "UPDATE stock_movements SET notes = CONCAT(notes, ' [estornado]') WHERE id = ? AND user_id = ?",
+                    'UPDATE stock_movements SET reversed_at = NOW() WHERE id = ? AND user_id = ?',
                     [mv.id, req.user.id]
                 );
             }
         }
 
-        // 1b. Reverter lotes de produção concluídos vinculados a esta encomenda (estoque + custo)
+        // 1b. Reverter lotes de produção concluídos vinculados a esta encomenda (usando batch_id + reversed_at IS NULL)
         const [completedBatches] = await conn.execute<RowDataPacket[]>(
             "SELECT id FROM production_batches WHERE order_id = ? AND user_id = ? AND status = 'concluido' FOR UPDATE",
             [orderId, req.user.id]
@@ -346,8 +346,8 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
         for (const batch of completedBatches) {
             const batchId = Number(batch.id);
             const [batchMovements] = await conn.execute<RowDataPacket[]>(
-                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes LIKE ? AND notes NOT LIKE '%[estornado]'",
-                [req.user.id, `%(Lote #${batchId})`]
+                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND batch_id = ? AND type = 'OUT' AND reversed_at IS NULL",
+                [req.user.id, batchId]
             );
             for (const mv of batchMovements) {
                 const qty = Number(mv.quantity) || 0;
@@ -357,17 +357,17 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
                     [qty, mv.ingredient_id, req.user.id]
                 );
                 await conn.execute(
-                    "INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, 'IN', ?, ?)",
-                    [req.user.id, mv.ingredient_id, qty, `Estorno Pedido #${orderId} (Lote #${batchId})`]
+                    "INSERT INTO stock_movements (user_id, order_id, batch_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, ?, 'IN', ?, ?)",
+                    [req.user.id, orderId, batchId, mv.ingredient_id, qty, `Estorno Pedido #${orderId} (Lote #${batchId})`]
                 );
                 await conn.execute(
-                    "UPDATE stock_movements SET notes = CONCAT(notes, ' [estornado]') WHERE id = ? AND user_id = ?",
+                    'UPDATE stock_movements SET reversed_at = NOW() WHERE id = ? AND user_id = ?',
                     [mv.id, req.user.id]
                 );
             }
             await conn.execute(
-                'DELETE FROM transactions WHERE user_id = ? AND notes LIKE ?',
-                [req.user.id, `Lote #${batchId} -%`]
+                'DELETE FROM transactions WHERE user_id = ? AND batch_id = ?',
+                [req.user.id, batchId]
             );
             await conn.execute(
                 "UPDATE production_batches SET status = 'cancelado' WHERE id = ? AND user_id = ?",
@@ -375,10 +375,10 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
             );
         }
 
-        // 2. Remover lançamentos financeiros vinculados a esta encomenda (receitas de sinal/saldo/total e custo direto)
+        // 2. Remover lançamentos financeiros vinculados a esta encomenda (por coluna dedicada order_id, sem tocar lançamentos manuais)
         await conn.execute(
-            'DELETE FROM transactions WHERE user_id = ? AND (notes LIKE ? OR notes LIKE ?)',
-            [req.user.id, `Pedido #${orderId} -%`, `%[ORDER_PAYMENT:${orderId}:%`]
+            'DELETE FROM transactions WHERE user_id = ? AND order_id = ?',
+            [req.user.id, orderId]
         );
 
         // 3. Reabrir encomenda como pendente (sem estoque aplicado e sem pagamento)
@@ -447,8 +447,8 @@ export const deleteOrder = async (req: AuthRequest, res: Response): Promise<void
 
         // Remover lançamentos financeiros vinculados a esta encomenda (ex.: sinal pago antes de excluir) para não deixar órfãos
         await conn.execute(
-            'DELETE FROM transactions WHERE user_id = ? AND notes LIKE ?',
-            [req.user?.id, `%[ORDER_PAYMENT:${req.params.id}:%`]
+            'DELETE FROM transactions WHERE user_id = ? AND order_id = ?',
+            [req.user?.id, req.params.id]
         );
 
         // Excluir a encomenda (Os itens em order_items serão excluídos automaticamente pelo ON DELETE CASCADE do banco de dados)

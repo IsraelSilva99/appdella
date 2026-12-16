@@ -6,14 +6,31 @@ export interface OrderPaymentTarget {
   down_payment_amount?: number | string | null;
 }
 
+async function insertIdempotentIncome(
+  conn: any,
+  userId: number,
+  orderId: number,
+  amount: number,
+  description: string,
+  idempotencyKey: string
+): Promise<void> {
+  if (amount <= 0) return;
+  try {
+    await conn.execute(
+      "INSERT INTO transactions (user_id, order_id, idempotency_key, type, amount, description, transaction_date, notes) VALUES (?, ?, ?, 'receita', ?, ?, CURRENT_DATE(), ?)",
+      [userId, orderId, idempotencyKey, amount.toFixed(2), description, 'Recebimento automático de encomenda']
+    );
+  } catch (err: any) {
+    // UNIQUE KEY (user_id, idempotency_key) garante idempotência no nível do banco
+    if (err?.code === 'ER_DUP_ENTRY') return;
+    throw err;
+  }
+}
+
 /**
  * Registra lançamentos financeiros de uma encomenda de forma estritamente idempotente
- * (usando marcador `[ORDER_PAYMENT:orderId:mode]` dentro de transação com lock `FOR UPDATE`).
- *
- * Regras:
- * - `deposit`: lança apenas o sinal (`[ORDER_PAYMENT:id:deposit]`) se ainda não existir `:deposit` nem `:full`.
- * - `balance`: lança o saldo (`total - sinal`) como `:balance`. Se houver sinal configurado e `:deposit` ainda não tiver sido lançado, lança também `:deposit` para não perder a receita do sinal.
- * - `full`: se `:deposit` já existir, lança apenas o `:balance` restante; caso contrário, lança o valor total como `:full`.
+ * usando coluna dedicada `idempotency_key` (com índice UNIQUE (user_id, idempotency_key))
+ * e `order_id` — não depende de texto editável em `notes`.
  */
 export async function recordOrderPaymentIdempotent(
   conn: any,
@@ -27,56 +44,40 @@ export async function recordOrderPaymentIdempotent(
   if (total <= 0) return;
 
   const [existing] = await conn.execute(
-    'SELECT notes FROM transactions WHERE user_id = ? AND notes LIKE ?',
-    [userId, `%[ORDER_PAYMENT:${orderId}:%`]
+    "SELECT idempotency_key FROM transactions WHERE user_id = ? AND order_id = ? AND idempotency_key LIKE 'order_payment:%'",
+    [userId, orderId]
   ) as RowDataPacket[][];
 
-  const hasFull = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:full]`));
-  const hasDeposit = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:deposit]`));
-  const hasBalance = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:balance]`));
+  const keys = new Set(existing.map((r: any) => String(r.idempotency_key || '')));
+  const fullKey = `order_payment:${orderId}:full`;
+  const depositKey = `order_payment:${orderId}:deposit`;
+  const balanceKey = `order_payment:${orderId}:balance`;
 
-  if (hasFull) return;
+  if (keys.has(fullKey)) return;
 
   if (mode === 'deposit') {
-    if (hasDeposit || downPayment <= 0) return;
-    await conn.execute(
-      "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
-      [userId, downPayment.toFixed(2), `Sinal Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:deposit]`]
-    );
+    if (keys.has(depositKey) || downPayment <= 0) return;
+    await insertIdempotentIncome(conn, userId, orderId, downPayment, `Sinal Encomenda #${orderId}`, depositKey);
     return;
   }
 
   if (mode === 'balance') {
-    if (downPayment > 0 && !hasDeposit) {
-      await conn.execute(
-        "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
-        [userId, downPayment.toFixed(2), `Sinal Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:deposit]`]
-      );
+    if (downPayment > 0 && !keys.has(depositKey)) {
+      await insertIdempotentIncome(conn, userId, orderId, downPayment, `Sinal Encomenda #${orderId}`, depositKey);
     }
-    if (hasBalance) return;
+    if (keys.has(balanceKey)) return;
     const balance = downPayment > 0 ? Math.max(0, total - downPayment) : total;
-    if (balance <= 0) return;
-    await conn.execute(
-      "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
-      [userId, balance.toFixed(2), `Saldo Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:balance]`]
-    );
+    await insertIdempotentIncome(conn, userId, orderId, balance, `Saldo Encomenda #${orderId}`, balanceKey);
     return;
   }
 
   // mode === 'full'
-  if (hasDeposit) {
-    if (hasBalance) return;
+  if (keys.has(depositKey)) {
+    if (keys.has(balanceKey)) return;
     const balance = Math.max(0, total - downPayment);
-    if (balance <= 0) return;
-    await conn.execute(
-      "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
-      [userId, balance.toFixed(2), `Saldo Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:balance]`]
-    );
+    await insertIdempotentIncome(conn, userId, orderId, balance, `Saldo Encomenda #${orderId}`, balanceKey);
     return;
   }
 
-  await conn.execute(
-    "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
-    [userId, total.toFixed(2), `Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:full]`]
-  );
+  await insertIdempotentIncome(conn, userId, orderId, total, `Encomenda #${orderId}`, fullKey);
 }

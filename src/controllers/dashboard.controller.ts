@@ -27,7 +27,7 @@ export const getStats = async (req: AuthRequest, res: Response): Promise<void> =
             FROM (
                 SELECT type, amount, transaction_date FROM transactions WHERE user_id = ? AND transaction_date >= ?
                 UNION ALL
-                SELECT 'receita' as type, total_amount as amount, COALESCE(paid_at, delivery_date) as transaction_date FROM orders o WHERE o.user_id = ? AND o.payment_status = 'paid' AND COALESCE(o.paid_at, o.delivery_date) >= ? AND NOT EXISTS (SELECT 1 FROM transactions tx WHERE tx.user_id = o.user_id AND tx.notes LIKE CONCAT('%[ORDER_PAYMENT:', o.id, ':%'))
+                SELECT 'receita' as type, total_amount as amount, COALESCE(paid_at, delivery_date) as transaction_date FROM orders o WHERE o.user_id = ? AND o.payment_status = 'paid' AND COALESCE(o.paid_at, o.delivery_date) >= ? AND NOT EXISTS (SELECT 1 FROM transactions tx WHERE tx.user_id = o.user_id AND tx.order_id = o.id AND tx.idempotency_key LIKE 'order_payment:%')
             ) combined
             GROUP BY y, m, type
         `, [userId, sixMonthsAgo, userId, sixMonthsAgo]) as RowDataPacket[];
