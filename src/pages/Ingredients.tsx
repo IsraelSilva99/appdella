@@ -20,7 +20,7 @@ import Select from '../components/ui/Select';
 import PageHeader from '../components/ui/PageHeader';
 import { useToast } from '../context/ToastContext';
 import ProUpgradeModal from '../components/ProUpgradeModal';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, formatIngredientUnitPrice } from '../utils/format';
 import { getApiError, isProPlanError } from '../utils/apiError';
 import { usePlanUsage } from '../hooks/usePlanUsage';
 
@@ -432,7 +432,7 @@ export default function Ingredients() {
                     <div className="flex-1 min-w-0">
                       <h3 className="font-semibold text-[var(--ad-text)] text-sm truncate">{ing.name}</h3>
                       <p className="text-xs text-[var(--ad-text-muted)] md:hidden">
-                        {formatCurrency(ing.price_unit)}/{ing.unit}
+                        {formatIngredientUnitPrice(Number(ing.price_unit), ing.unit)}
                       </p>
                     </div>
                   </div>
@@ -452,7 +452,7 @@ export default function Ingredients() {
                   {/* Preço - Desktop only */}
                   <div className="hidden md:flex md:col-span-2 items-center justify-end">
                     <span className="font-semibold text-[var(--ad-text)] text-sm tabular-nums">
-                      {formatCurrency(ing.price_unit)}/{ing.unit}
+                      {formatIngredientUnitPrice(Number(ing.price_unit), ing.unit)}
                     </span>
                   </div>
 

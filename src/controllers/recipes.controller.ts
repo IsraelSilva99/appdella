@@ -186,10 +186,12 @@ let transactionActive = false;
         await conn.commit();
         transactionActive = false;
 
-        // Recalcular custo em background (fire-and-forget seguro com .catch)
-        updateRecipeCostCache(recipeId, req.user.id).catch(err =>
-            console.error(`[COST-CACHE] Erro ao calcular custo da nova receita ${recipeId}:`, err)
-        );
+        // Aguardar cálculo do custo antes de responder para o card da receita já exibir valores reais sem precisar recarregar
+        try {
+            await updateRecipeCostCache(recipeId, req.user.id);
+        } catch (err) {
+            console.error(`[COST-CACHE] Erro ao calcular custo da nova receita ${recipeId}:`, err);
+        }
 
         res.json({ id: recipeId, success: true });
     } catch (err) {
@@ -309,10 +311,12 @@ let transactionActive = false;
         await conn.commit();
         transactionActive = false;
 
-        // Recalcular custo em background após edição (cascata para receitas-pai automática)
-        updateRecipeCostCache(recipeId, req.user.id).catch(err =>
-            console.error(`[COST-CACHE] Erro ao recalcular custo da receita ${recipeId}:`, err)
-        );
+        // Aguardar recálculo do custo antes de responder para a UI refletir os valores atualizados imediatamente
+        try {
+            await updateRecipeCostCache(recipeId, req.user.id);
+        } catch (err) {
+            console.error(`[COST-CACHE] Erro ao recalcular custo da receita ${recipeId}:`, err);
+        }
 
         res.json({ success: true });
     } catch (err) {

@@ -54,6 +54,22 @@ export const formatQuantity = (value: any) => {
 };
 
 /**
+ * Formata o custo unitário de um ingrediente sem zerar itens baratos em g/ml.
+ * Ex.: R$ 0,0048/g -> "R$ 0,48/100 g"
+ */
+export const formatIngredientUnitPrice = (priceUnit: number, unit: string): string => {
+    const num = Number(priceUnit) || 0;
+    const normUnit = (unit || '').trim();
+    if (num > 0 && num < 0.05 && (normUnit === 'g' || normUnit === 'ml')) {
+        return `${formatCurrency(num * 100)}/100 ${normUnit}`;
+    }
+    if (num > 0 && num < 0.01) {
+        return `R$ ${num.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}/${normUnit}`;
+    }
+    return `${formatCurrency(num)}/${normUnit}`;
+};
+
+/**
  * Remove tags internas de rastreamento (ex.: [ORDER_PAYMENT:123:deposit])
  * antes de exibir notas financeiras para a usuária.
  */
