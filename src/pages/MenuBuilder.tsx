@@ -476,6 +476,7 @@ export default function MenuBuilder() {
         >
           {saving ? <ArrowsClockwise size={16} className="animate-spin" /> : <FloppyDisk size={16} />}
           <span>{saving ? 'Salvando...' : 'Publicar'}</span>
+          {!isPro && <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-white/25 text-white">PRO</span>}
         </button>
       </div>
 
@@ -527,6 +528,7 @@ export default function MenuBuilder() {
             >
               {saving ? <ArrowsClockwise size={18} className="animate-spin" /> : <FloppyDisk size={18} />}
               <span>{saving ? 'Gravando...' : 'Publicar cardápio'}</span>
+              {!isPro && <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-white/25 text-white">PRO</span>}
             </button>
           </>
         }
@@ -630,6 +632,24 @@ export default function MenuBuilder() {
               <button onClick={createNewMenu} className="h-12 w-full sm:w-auto px-6 bg-[var(--ad-primary)] text-white rounded-md font-bold text-xs uppercase tracking-widest hover:bg-[var(--ad-primary-hover)] transition-all">
                 Novo cardápio
               </button>
+
+              {!isPro && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border border-rose-200 bg-rose-50/70">
+                  <div className="flex items-start gap-2.5">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-rose-600 text-white shrink-0 mt-0.5">PRO</span>
+                    <p className="text-xs sm:text-sm text-rose-900 font-medium">
+                      No plano Gratuito você monta e vê a prévia do seu cardápio; <strong>publicar o link para clientes é PRO</strong>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProModal({ open: true, message: 'Publique seu Cardápio Digital com link próprio e receba pedidos no WhatsApp e Pix no Plano Pro!' })}
+                    className="px-3.5 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 transition-colors self-start sm:self-auto"
+                  >
+                    Ver Planos PRO
+                  </button>
+                </div>
+              )}
 
               {savedDraft && !isCreating && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border border-amber-300 bg-amber-50">

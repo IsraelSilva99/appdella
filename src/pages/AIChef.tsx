@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import axios from 'axios';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import { getApiError, isProPlanError } from '../utils/apiError';
+import { usePlanUsage } from '../hooks/usePlanUsage';
 
 interface Message {
   id: string;
@@ -23,6 +24,7 @@ export default function AIChef() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [proModal, setProModal] = useState<{ open: boolean; message?: string }>({ open: false });
+  const { isPro, loaded: usageLoaded } = usePlanUsage();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -81,11 +83,31 @@ export default function AIChef() {
         <div className="p-2 bg-white/20 rounded-md backdrop-blur-sm">
           <Sparkles size={22} weight="fill" className="text-white" />
         </div>
-        <div>
-          <h2 className="font-bold text-base sm:text-lg leading-tight">Chef IA</h2>
-          <p className="text-white/80 text-xs font-medium">Especialista em Confeitaria</p>
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="font-bold text-base sm:text-lg leading-tight">Chefe IA (ajuda com receitas)</h2>
+            {usageLoaded && !isPro && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/25 text-white">PRO</span>
+            )}
+          </div>
+          <p className="text-white/90 text-xs font-medium">Especialista em Confeitaria e Precificação</p>
         </div>
       </div>
+
+      {usageLoaded && !isPro && (
+        <div className="shrink-0 bg-rose-50 border-b border-rose-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs sm:text-sm text-rose-900 font-medium">
+            <strong className="font-bold">Recurso PRO:</strong> o Chefe IA responde dúvidas de receitas, substituições e preços no Plano Pro.
+          </p>
+          <button
+            type="button"
+            onClick={() => setProModal({ open: true, message: 'O Chefe IA é exclusivo do Plano Pro. Desbloqueie respostas instantâneas para suas receitas e precificação!' })}
+            className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 self-start sm:self-auto transition-colors"
+          >
+            Conhecer Plano PRO
+          </button>
+        </div>
+      )}
 
       {/* Messages Area */}
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[var(--ad-surface-alt)]">

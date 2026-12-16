@@ -224,7 +224,7 @@ export default function Clients() {
     <div className="space-y-6">
       <PageHeader
         title="Clientes"
-        subtitle="Gerencie sua carteira de clientes"
+        subtitle={`Gerencie sua carteira de clientes · ${activeCount} ativa(s)${archivedCount > 0 ? ` · ${archivedCount} arquivada(s)` : ''} · ilimitado`}
         action={{
           label: "Novo Cliente",
           onClick: () => { resetForm(); setIsModalOpen(true); },

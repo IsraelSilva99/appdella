@@ -129,9 +129,14 @@ export default function Register() {
             </motion.div>
           </div>
 
-          <div className="text-center lg:text-left mb-8">
+          <div className="text-center lg:text-left mb-6">
             <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight leading-tight">Crie sua conta</h1>
-            <p className="text-sm font-medium text-gray-500 mt-2">Comece a gerenciar sua confeitaria</p>
+            <p className="text-sm font-medium text-gray-600 mt-2">Comece a gerenciar sua confeitaria</p>
+            <div className="mt-3 p-3 rounded-lg bg-rose-50/80 border border-rose-200 text-left">
+              <p className="text-xs font-semibold text-rose-900">
+                Plano Gratuito (sem cartão): inclui até <strong>5 ingredientes</strong>, <strong>2 receitas</strong>, <strong>2 lotes de produção</strong> e <strong>clientes ilimitados</strong> para você testar na prática.
+              </p>
+            </div>
           </div>
 
           {error && (
