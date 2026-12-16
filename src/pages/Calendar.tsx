@@ -17,6 +17,7 @@ interface Client {
   name: string;
   phone: string;
   address: string;
+  is_archived?: number | boolean;
 }
 
 interface Order {
@@ -1051,7 +1052,7 @@ export default function Calendar() {
                       onChange={(value) => setOrderForm({ ...orderForm, client_id: value })}
                       options={[
                         { value: 'balcao', label: 'Venda Rápida (Balcão)' },
-                        ...clients.filter(c => !c.name.includes('Balcão') && !c.name.includes('Balcao')).map(c => ({ value: c.id.toString(), label: c.name }))
+                        ...clients.filter(c => !c.is_archived && !c.name.includes('Balcão') && !c.name.includes('Balcao')).map(c => ({ value: c.id.toString(), label: c.name }))
                       ]}
                       placeholder="Selecione o cliente..."
                     />

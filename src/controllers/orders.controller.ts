@@ -129,12 +129,18 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
                 client_id = created.insertId;
             }
         } else {
-            // Verificar ownership do client
-            const [clientCheck] = await conn.execute('SELECT id FROM clients WHERE id = ? AND user_id = ?', [client_id, req.user.id]) as any[];
+            // Verificar ownership e se o cliente não está arquivado
+            const [clientCheck] = await conn.execute('SELECT id, is_archived FROM clients WHERE id = ? AND user_id = ?', [client_id, req.user.id]) as any[];
             if (!clientCheck || clientCheck.length === 0) {
                 if (transactionActive) { transactionActive = false; await conn.rollback(); }
 
                 res.status(403).json({ error: 'Cliente inválido ou não pertence a você.' });
+                return;
+            }
+            if (Number(clientCheck[0].is_archived) === 1) {
+                if (transactionActive) { transactionActive = false; await conn.rollback(); }
+
+                res.status(400).json({ error: 'Este cliente está arquivado. Reative-o em Clientes antes de criar uma nova encomenda.' });
                 return;
             }
         }
