@@ -211,10 +211,10 @@ export default function Calendar() {
     }
   };
 
-  const markOrderPaid = async (id: number) => {
+  const markOrderPaid = async (id: number, targetStatus: 'partial' | 'paid' = 'paid') => {
     try {
-      await axios.put(`/api/orders/${id}/status`, { payment_status: 'paid' });
-      toast.success('Pagamento registrado com sucesso.');
+      await axios.put(`/api/orders/${id}/status`, { payment_status: targetStatus });
+      toast.success(targetStatus === 'partial' ? 'Sinal registrado com sucesso.' : 'Pagamento registrado com sucesso.');
       fetchData(currentMonth);
     } catch { toast.error('Erro ao registrar pagamento.'); }
   };
@@ -780,7 +780,29 @@ export default function Calendar() {
 
                       <div className="flex flex-col w-full gap-1.5">
                         {['pending', 'partial'].includes(order.payment_status) && order.status !== 'cancelled' && order.status !== 'orcamento' && (
-                          <button onClick={() => markOrderPaid(order.id)} className="py-1.5 rounded border text-xs font-medium">Marcar como Pago</button>
+                          order.payment_status === 'pending' && Number(order.down_payment_amount) > 0 ? (
+                            <div className="flex w-full gap-1.5">
+                              <button
+                                onClick={() => markOrderPaid(order.id, 'partial')}
+                                className="flex-1 py-1.5 rounded border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold transition-colors"
+                              >
+                                Marcar Sinal Pago
+                              </button>
+                              <button
+                                onClick={() => markOrderPaid(order.id, 'paid')}
+                                className="flex-1 py-1.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold transition-colors"
+                              >
+                                Marcar Total Pago
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => markOrderPaid(order.id, 'paid')}
+                              className="py-1.5 rounded border text-xs font-medium hover:bg-[var(--ad-surface)] transition-colors"
+                            >
+                              {order.payment_status === 'partial' ? 'Marcar Saldo Pago' : 'Marcar como Pago'}
+                            </button>
+                          )
                         )}
                         <div className="flex w-full gap-1.5">
                           {order.payment_status === 'pending' && order.down_payment_amount > 0 && (

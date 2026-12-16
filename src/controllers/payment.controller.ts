@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import axios from 'axios';
 import { processOrderCompletion } from '../utils/orderProcessor';
+import { recordOrderPaymentIdempotent } from '../services/orderPayment.service';
 import { decrypt } from '../utils/crypto';
 import { getProPlan } from '../shared/plans';
 
@@ -406,18 +407,27 @@ let transactionActive = false;
 
                     if (extRef.type === 'order_payment') {
                         // --- PAGAMENTO DE ENCOMENDA ---
-                        if (extRef.payment_type === 'down_payment') {
-                            await conn.query(
-                                'UPDATE orders SET payment_status = \'partial\', down_payment_status = \'paid\' WHERE id = ? AND user_id = ?',
-                                [extRef.order_id, extRef.user_id]
-                            );
-                            console.log(`[✅ Sinal] Pedido #${extRef.order_id} teve o sinal pago.`);
-                        } else {
-                            await conn.query(
-                                'UPDATE orders SET payment_status = \'paid\', paid_at = COALESCE(paid_at, NOW()) WHERE id = ? AND user_id = ?',
-                                [extRef.order_id, extRef.user_id]
-                            );
-                            console.log(`[✅ Encomenda] Pedido #${extRef.order_id} teve o pagamento confirmado.`);
+                        const [orderRows] = await conn.query(
+                            'SELECT id, total_amount, down_payment_amount, payment_status FROM orders WHERE id = ? AND user_id = ? FOR UPDATE',
+                            [extRef.order_id, extRef.user_id]
+                        );
+                        const orderRow = (orderRows as any[])[0];
+                        if (orderRow) {
+                            if (extRef.payment_type === 'down_payment') {
+                                await conn.query(
+                                    "UPDATE orders SET payment_status = IF(payment_status = 'paid', 'paid', 'partial'), down_payment_status = 'paid' WHERE id = ? AND user_id = ?",
+                                    [extRef.order_id, extRef.user_id]
+                                );
+                                await recordOrderPaymentIdempotent(conn, extRef.user_id, orderRow, 'deposit');
+                                console.log(`[✅ Sinal] Pedido #${extRef.order_id} teve o sinal pago.`);
+                            } else {
+                                await conn.query(
+                                    "UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, NOW()), down_payment_status = IF(down_payment_amount > 0, 'paid', down_payment_status) WHERE id = ? AND user_id = ?",
+                                    [extRef.order_id, extRef.user_id]
+                                );
+                                await recordOrderPaymentIdempotent(conn, extRef.user_id, orderRow, 'full');
+                                console.log(`[✅ Encomenda] Pedido #${extRef.order_id} teve o pagamento confirmado.`);
+                            }
                         }
                     } else if (extRef.type === 'online_order_payment') {
                         // Mesmo lock da aprovação: pagamento antes ou depois da conversão converge.
@@ -560,16 +570,21 @@ export const createOrderPreference = async (req: Request, res: Response) => {
         }
 
         // SEGURANÇA: Buscar o pedido no banco de dados para garantir que o valor não foi alterado no frontend
-        const [orders] = await pool.query('SELECT total_amount, down_payment_amount FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]) as any[];
+        const [orders] = await pool.query('SELECT total_amount, down_payment_amount, payment_status FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]) as any[];
 
         if (orders.length === 0) {
             return res.status(404).json({ error: 'Pedido não encontrado para este usuário.' });
         }
 
         const realOrder = orders[0];
+        const totalAmt = Number(realOrder.total_amount) || 0;
+        const downAmt = Number(realOrder.down_payment_amount) || 0;
+        const isBalanceAfterDeposit = payment_type !== 'down_payment' && realOrder.payment_status === 'partial' && downAmt > 0;
         const amount = payment_type === 'down_payment'
-            ? Number(realOrder.down_payment_amount)
-            : Number(realOrder.total_amount);
+            ? downAmt
+            : isBalanceAfterDeposit
+                ? Math.max(0, totalAmt - downAmt)
+                : totalAmt;
 
         if (amount <= 0) {
             return res.status(400).json({ error: 'Não é possível gerar um link de pagamento para um valor zerado.' });
