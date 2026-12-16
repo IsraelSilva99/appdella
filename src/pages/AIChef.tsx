@@ -75,20 +75,20 @@ export default function AIChef() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-6rem)] md:h-[calc(100vh-4rem)] -m-4 md:-m-8 bg-[var(--ad-surface)] md:rounded-lg overflow-hidden shadow-sm border border-[var(--ad-border)]">
+    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] bg-[var(--ad-surface)] rounded-lg overflow-hidden shadow-sm border border-[var(--ad-border)]">
       {/* Header */}
-      <div className="bg-[var(--ad-primary)] p-4 text-white flex items-center gap-3 shadow-sm z-10">
+      <div className="shrink-0 bg-[var(--ad-primary)] px-4 py-3.5 text-white flex items-center gap-3 shadow-sm">
         <div className="p-2 bg-white/20 rounded-md backdrop-blur-sm">
-          <Sparkles size={24} weight="fill" className="text-white" />
+          <Sparkles size={22} weight="fill" className="text-white" />
         </div>
         <div>
-          <h2 className="font-bold text-base sm:text-lg">Chef IA</h2>
+          <h2 className="font-bold text-base sm:text-lg leading-tight">Chef IA</h2>
           <p className="text-white/80 text-xs font-medium">Especialista em Confeitaria</p>
         </div>
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[var(--ad-surface-alt)]">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[var(--ad-surface-alt)]">
         {messages.map((msg) => (
           <motion.div
             initial={{ opacity: 0, y: 10 }}

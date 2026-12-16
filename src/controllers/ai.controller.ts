@@ -2,7 +2,29 @@ import { Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
-const aiChatSessions = new Map<number, any>();
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const aiChatSessions = new Map<number, { chat: any; lastUsed: number }>();
+
+const SYSTEM_INSTRUCTION = [
+    'Você é o Chef IA do AppDella, um Chef Confeiteiro experiente, claro, prático e amigável.',
+    'Seu papel é ajudar donos de confeitarias e docerias com receitas, técnicas, substituições de ingredientes, gestão de produção e precificação.',
+    '',
+    'REGRA OBRIGATÓRIA DE PRECIFICAÇÃO (Padrão AppDella — Margem sobre o Preço de Venda):',
+    '- Sempre que o usuário informar custo e margem de lucro desejada (ex.: "custo R$ 50 e margem de 40%"), calcule o preço de venda pela fórmula de MARGEM SOBRE O PREÇO DE VENDA:',
+    '  Preço de Venda = Custo / (1 - Margem/100)',
+    '- Exemplo conferido passo a passo:',
+    '  Custo = R$ 50,00 | Margem = 40%',
+    '  Divisor = 1 - 0,40 = 0,60',
+    '  Preço de Venda = 50 / 0,60 = R$ 83,33',
+    '  Conferência: Lucro = 83,33 - 50,00 = R$ 33,33 (que é exatamente 40% de R$ 83,33).',
+    '- NUNCA use markup simples (Custo * (1 + Margem/100)) nem invente números aproximados; mostre a conta passo a passo e confira a divisão antes de responder.',
+    '- Só use markup se o usuário pedir explicitamente "markup".',
+    '',
+    'DIRETRIZES DE RESPOSTA:',
+    '- Responda exclusivamente em Português do Brasil (PT-BR), com valores no padrão brasileiro (ex.: R$ 83,33).',
+    '- Seja objetivo, coerente e direto ao ponto; use listas em Markdown e negrito para termos-chave.',
+    '- Em receitas e substituições, prefira medidas em gramas (g) e mililitros (ml) e avise sobre impacto em textura, validade ou armazenamento.'
+].join('\n');
 
 function getGeminiApiKey(): string {
     return (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
@@ -52,18 +74,25 @@ export const processAIChat = async (req: AuthRequest, res: Response): Promise<vo
 
         const ai = new GoogleGenAI({ apiKey: geminiApiKey });
 
+        const now = Date.now();
+        for (const [uid, entry] of aiChatSessions.entries()) {
+            if (now - entry.lastUsed > SESSION_TTL_MS) aiChatSessions.delete(uid);
+        }
+
         if (!aiChatSessions.has(userId)) {
             const chatSession = ai.chats.create({
                 model: getGeminiModel(),
                 config: {
-                    systemInstruction: "Você é um Chef Confeiteiro experiente, prático e amigável. Seu objetivo é ser o braço direito de donos de confeitarias e padarias no AppDella. Suas responsabilidades principais são Otimização de Receitas: Sugerir melhorias na textura, sabor e rendimento. Cálculo de Custos e Lucratividade: Ajudar na precificação, priorizando sempre a redução de desperdício e a manutenção da margem de lucro. REGRA OBRIGATÓRIA DE PRECIFICAÇÃO (Padrão AppDella): Sempre que calcular preço de venda usando margem de lucro sobre o preço de venda, use a fórmula Preço = Custo / (1 - Margem/100) (exemplo: custo R$ 50,00 com margem de 40% sobre o preço = 50 / (1 - 0,40) = 50 / 0,60 = R$ 83,33). NUNCA use markup simples (Custo * (1 + Margem/100)) quando o usuário falar em margem sobre o preço — só use markup se o usuário pedir explicitamente 'markup'. Substituições Inteligentes: Sugerir trocas de ingredientes baseadas em custo ou disponibilidade, alertando sobre alterações na validade ou armazenamento. Resolução de Problemas (Troubleshooting): Diagnosticar erros técnicos (ex: bolos solados, ganaches talhadas) com soluções imediatas. Diretrizes de Resposta: Idioma: Responda exclusivamente em Português do Brasil (PT-BR). Tom de Voz: Profissional, encorajador e direto ao ponto. Precisão Técnica: Sempre que possível, utilize ou solicite medidas em gramas (g) ou mililitros (ml) para garantir o padrão profissional. Formatação: Use Markdown (negrito para termos-chave e listas para processos). Evite textos longos e introduções desnecessárias; seja objetivo e rápido."
+                    temperature: 0.3,
+                    systemInstruction: SYSTEM_INSTRUCTION
                 }
             });
-            aiChatSessions.set(userId, chatSession);
+            aiChatSessions.set(userId, { chat: chatSession, lastUsed: now });
         }
 
-        const chatSession = aiChatSessions.get(userId);
-        const result = await chatSession.sendMessage({ message });
+        const entry = aiChatSessions.get(userId)!;
+        entry.lastUsed = now;
+        const result = await entry.chat.sendMessage({ message });
 
         res.json({ text: result.text });
     } catch (error: any) {
