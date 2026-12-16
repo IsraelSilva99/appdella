@@ -1,5 +1,6 @@
 import { RowDataPacket } from 'mysql2';
 import { convertUnit, normalizeUnit } from '../utils/unitConverter';
+import { BusinessError } from '../utils/checkoutRules';
 
 export interface ResolvedIngredient {
     ingredient_id: number;
@@ -85,12 +86,12 @@ export async function expandRecipeToIngredients(
             const compUnit = normalizeUnit(comp.unit) || ingBaseUnit;
 
             if (!ingBaseUnit || !compUnit) {
-                throw new Error(`Unidade inválida para o ingrediente "${ingName}" (receita: "${comp.unit ?? 'vazia'}", estoque: "${ings[0].unit ?? 'vazia'}"). Corrija a unidade antes de concluir.`);
+                throw new BusinessError(`Unidade inválida para o ingrediente "${ingName}" (receita: "${comp.unit ?? 'vazia'}", estoque: "${ings[0].unit ?? 'vazia'}"). Corrija a unidade antes de concluir.`, 422);
             }
 
             const normalizedQty = convertUnit(requiredQuantity, compUnit, ingBaseUnit);
             if (normalizedQty === null || !Number.isFinite(normalizedQty)) {
-                throw new Error(`Unidades incompatíveis para o ingrediente "${ingName}": a receita usa "${compUnit}" e o estoque usa "${ingBaseUnit}".`);
+                throw new BusinessError(`Unidades incompatíveis para o ingrediente "${ingName}": a receita usa "${compUnit}" e o estoque usa "${ingBaseUnit}".`, 422);
             }
 
             resolved.push({
