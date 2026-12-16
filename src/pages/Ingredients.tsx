@@ -188,6 +188,7 @@ export default function Ingredients() {
     try {
       await axios.delete(`/api/ingredients/${ingredientToDelete}`);
       fetchIngredients();
+      refreshUsage();
       toast.success('Ingrediente excluído com sucesso!');
     } catch (error: any) {
       if (error.response?.data?.error) {

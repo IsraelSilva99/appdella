@@ -10,6 +10,7 @@ import Select from '../components/ui/Select';
 import DatePicker from '../components/ui/DatePicker';
 import PageHeader from '../components/ui/PageHeader';
 import { technicalPrice } from '../utils/technicalPrice';
+import { formatCurrency } from '../utils/format';
 
 interface Client {
   id: number;
@@ -777,7 +778,7 @@ export default function Calendar() {
                       <div className="text-center w-full mb-3">
                         <span className="text-[9px] font-bold text-[var(--ad-text-muted)] uppercase tracking-wider mb-0.5 block">Total</span>
                         <span className="text-lg font-semibold text-[var(--ad-text)] tabular-nums">
-                          R$ {Number(order.total_amount || 0).toFixed(2)}
+                          {formatCurrency(Number(order.total_amount || 0))}
                         </span>
                         
                         {order.down_payment_amount > 0 && order.payment_status !== 'paid' && (
@@ -786,9 +787,9 @@ export default function Calendar() {
                               {order.payment_status === 'partial' ? 'Falta:' : 'Sinal:'}
                             </span>
                             <span className="text-[10px] font-semibold text-[var(--ad-text)] tabular-nums">
-                              R$ {order.payment_status === 'partial'
-                                ? (Number(order.total_amount) - Number(order.down_payment_amount)).toFixed(2)
-                                : Number(order.down_payment_amount).toFixed(2)}
+                              {formatCurrency(order.payment_status === 'partial'
+                                ? (Number(order.total_amount) - Number(order.down_payment_amount))
+                                : Number(order.down_payment_amount))}
                             </span>
                           </div>
                         )}
@@ -927,7 +928,7 @@ export default function Calendar() {
                       </div>
                     </div>
                     <div className="p-4 sm:w-[35%] flex flex-col items-center justify-center bg-amber-50/50">
-                      <span className="text-sm font-semibold text-[var(--ad-text)] tabular-nums mb-3">R$ {Number(order.total_amount || 0).toFixed(2)}</span>
+                      <span className="text-sm font-semibold text-[var(--ad-text)] tabular-nums mb-3">{formatCurrency(Number(order.total_amount || 0))}</span>
                       <div className="flex w-full gap-1.5 flex-wrap">
                         <button onClick={() => handleDownloadBudgetPDF(order)} className="flex-1 py-1.5 bg-[var(--ad-surface)] border border-amber-200 text-amber-700 rounded text-[10px] font-medium hover:bg-amber-100 transition-colors flex items-center justify-center gap-1">
                           <Printer size={12} /> PDF
@@ -1118,7 +1119,7 @@ export default function Calendar() {
                     {orderForm.items.length > 0 && (
                       <div className="mt-3 flex justify-between items-center font-semibold text-[var(--ad-text)] text-sm">
                         <span>Total:</span>
-                        <span>R$ {orderForm.items.reduce((a, b) => a + (b.quantity * b.unit_price), 0).toFixed(2)}</span>
+                        <span>{formatCurrency(orderForm.items.reduce((a, b) => a + (b.quantity * b.unit_price), 0))}</span>
                       </div>
                     )}
                   </div>

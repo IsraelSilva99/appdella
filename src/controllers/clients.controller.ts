@@ -1,10 +1,22 @@
 import { Response } from 'express';
 import { validateClient } from '../utils/validation';
 
-export const normalizeClient = (data: any): Record<string, any> => ({
-  name: typeof data?.name === 'string' ? data.name.trim() : data?.name,
-  ...Object.fromEntries(['phone', 'email', 'address'].map(key => [key, typeof data?.[key] === 'string' ? (key === 'email' ? data[key].trim().toLowerCase() : data[key].trim()) || null : data?.[key] ?? null]))
-});
+export const normalizeClient = (data: any): Record<string, any> => {
+  const rawPhone = typeof data?.phone === 'string' ? data.phone.trim() : data?.phone ?? null;
+  let normalizedPhone = rawPhone || null;
+  if (typeof normalizedPhone === 'string') {
+    const digits = normalizedPhone.replace(/\D/g, '');
+    if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+      normalizedPhone = digits.slice(2);
+    }
+  }
+  return {
+    name: typeof data?.name === 'string' ? data.name.trim() : data?.name,
+    phone: normalizedPhone,
+    email: typeof data?.email === 'string' ? data.email.trim().toLowerCase() || null : data?.email ?? null,
+    address: typeof data?.address === 'string' ? data.address.trim() || null : data?.address ?? null,
+  };
+};
 import { query } from '../../db';
 import type { ResultSetHeader } from 'mysql2';
 import { AuthRequest } from '../middlewares/auth.middleware';

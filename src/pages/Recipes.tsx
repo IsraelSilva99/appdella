@@ -450,6 +450,7 @@ export default function Recipes() {
     try {
       await axios.delete(`/api/recipes/${recipeToDelete}`);
       fetchRecipes();
+      refreshUsage();
       toast.success('Receita excluída com sucesso!');
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Erro ao excluir receita');
