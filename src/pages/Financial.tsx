@@ -16,7 +16,8 @@ import {
 import AnimatedLucideIcon from '../components/ui/AnimatedIcon';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
-import { formatCurrency, formatDate } from '../utils/format';
+import { formatCurrency, formatDate, cleanTransactionNotes } from '../utils/format';
+import { getApiError } from '../utils/apiError';
 import Select from '../components/ui/Select';
 import PageHeader from '../components/ui/PageHeader';
 
@@ -142,6 +143,11 @@ export default function Financial() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericAmount = Number(formData.amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      toast.error('Informe um valor maior que zero.');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -169,6 +175,7 @@ export default function Financial() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       console.error('Erro ao salvar transação:', error);
+      toast.error(getApiError(error, 'Erro ao salvar transação. Verifique os dados informados.'));
     } finally {
       setLoading(false);
     }
@@ -354,8 +361,8 @@ export default function Financial() {
                   <tr key={transaction.id} className="hover:bg-[var(--ad-surface-alt)] transition-colors">
                     <td className="px-6 py-4">
                       <span className="font-medium text-[var(--ad-text)]">{transaction.description}</span>
-                      {transaction.notes && (
-                        <p className="text-sm text-[var(--ad-text-muted)] mt-0.5">{transaction.notes}</p>
+                      {cleanTransactionNotes(transaction.notes) && (
+                        <p className="text-sm text-[var(--ad-text-muted)] mt-0.5">{cleanTransactionNotes(transaction.notes)}</p>
                       )}
                     </td>
                     <td className="px-6 py-4">
@@ -387,7 +394,7 @@ export default function Financial() {
                       )}
                     </td>
                     <td className={`px-6 py-4 text-right font-medium tabular-nums ${transaction.type === 'receita' ? 'text-green-600' : 'text-red-600'}`}>
-                      {renderSignedMoneyValue(transaction.amount)}
+                      {renderSignedMoneyValue(transaction.type === 'despesa' ? -Math.abs(Number(transaction.amount)) : Math.abs(Number(transaction.amount)))}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
@@ -439,8 +446,8 @@ export default function Financial() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <h3 className="font-medium text-[var(--ad-text)] text-sm truncate">{transaction.description}</h3>
-                    {transaction.notes && (
-                      <p className="text-xs text-[var(--ad-text-muted)] mt-1 line-clamp-2">{transaction.notes}</p>
+                    {cleanTransactionNotes(transaction.notes) && (
+                      <p className="text-xs text-[var(--ad-text-muted)] mt-1 line-clamp-2">{cleanTransactionNotes(transaction.notes)}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
@@ -497,7 +504,7 @@ export default function Financial() {
 
                   <div className="text-right">
                     <span className={`text-sm font-medium tabular-nums ${transaction.type === 'receita' ? 'text-green-600' : 'text-red-600'}`}>
-                      {renderSignedMoneyValue(transaction.amount)}
+                      {renderSignedMoneyValue(transaction.type === 'despesa' ? -Math.abs(Number(transaction.amount)) : Math.abs(Number(transaction.amount)))}
                     </span>
                   </div>
                 </div>

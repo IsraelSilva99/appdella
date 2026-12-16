@@ -52,3 +52,12 @@ export const formatQuantity = (value: any) => {
     if (isNaN(num)) return value;
     return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(num);
 };
+
+/**
+ * Remove tags internas de rastreamento (ex.: [ORDER_PAYMENT:123:deposit])
+ * antes de exibir notas financeiras para a usuária.
+ */
+export const cleanTransactionNotes = (notes?: string | null): string => {
+    if (!notes) return '';
+    return String(notes).replace(/\s*\[ORDER_PAYMENT:[^\]]+\]\s*/g, ' ').trim();
+};

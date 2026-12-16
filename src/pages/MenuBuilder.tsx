@@ -73,6 +73,7 @@ export default function MenuBuilder() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isPro, setIsPro] = useState<boolean>(true);
+  const [draftUserId, setDraftUserId] = useState<string>('anon');
   const [proModal, setProModal] = useState<{ open: boolean; message?: string }>({ open: false });
   const [userSlug, setUserSlug] = useState<string>('');
   const [showSuccess, setShowSuccess] = useState(false);
@@ -153,22 +154,24 @@ export default function MenuBuilder() {
         ]);
         setRecipes(recipesRes.data);
         setIsPro(!!statusRes.data?.is_pro);
+        const uid = String(userRes.data?.id || userRes.data?.slug || 'anon');
+        setDraftUserId(uid);
+        const draftKey = `appdella_menu_draft_${uid}`;
         const menuList = Array.isArray(menuRes.data) ? menuRes.data.map(sanitizeMenu) : [];
-        if (menuList.length === 0) {
-          try {
-            const draft = localStorage.getItem('appdella_menu_draft');
-            if (draft) {
-              const parsed = sanitizeMenu(JSON.parse(draft));
-              setMenus([]);
-              setSelectedMenuId(null);
-              setMenu(parsed);
-            } else {
-              syncMenuState(null, menuList);
-            }
-          } catch {
-            syncMenuState(null, menuList);
+        let restoredDraft = false;
+        try {
+          const draft = localStorage.getItem(draftKey);
+          if (draft) {
+            const parsed = sanitizeMenu(JSON.parse(draft));
+            setMenus(menuList);
+            setSelectedMenuId(null);
+            setIsCreating(true);
+            setMenu(parsed);
+            setExpandedSectionIndex(parsed.sections?.length ? 0 : null);
+            restoredDraft = true;
           }
-        } else {
+        } catch { /* ignore invalid draft */ }
+        if (!restoredDraft) {
           syncMenuState(menuList[0]?.id || null, menuList);
         }
         if (userRes.data.slug) {
@@ -184,10 +187,10 @@ export default function MenuBuilder() {
   }, []);
 
   useEffect(() => {
-    if (!loading && !menu.id && (menu.sections.length > 0 || menu.title !== 'Novo Cardápio')) {
-      try { localStorage.setItem('appdella_menu_draft', JSON.stringify(menu)); } catch {}
+    if (!loading && !menu.id && draftUserId !== 'anon' && (menu.sections.length > 0 || menu.title !== 'Novo Cardápio' || menu.description.trim() !== '')) {
+      try { localStorage.setItem(`appdella_menu_draft_${draftUserId}`, JSON.stringify(menu)); } catch {}
     }
-  }, [menu, loading]);
+  }, [menu, loading, draftUserId]);
 
   const handleSave = async () => {
     if (!isPro) {
@@ -201,7 +204,7 @@ export default function MenuBuilder() {
         id: menu.id || selectedMenuId || undefined,
         is_active: menu.is_active,
       });
-      try { localStorage.removeItem('appdella_menu_draft'); } catch {}
+      try { localStorage.removeItem(`appdella_menu_draft_${draftUserId}`); } catch {}
       toast.success('Alterações publicadas!');
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 4000);

@@ -1,6 +1,7 @@
 import { checkoutDeliveryFee, availablePaymentMethods, availableDeliveryTypes } from '../utils/publicCheckout';
 import { productAvailable } from '../utils/availability';
 import { storeIsOpen } from '../utils/checkoutRules';
+import { formatCurrency } from '../utils/format';
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
@@ -349,7 +350,7 @@ function PublicMenuContent() {
                 <span className="bg-white/30 px-2 py-0.5 rounded-lg text-xs font-black">{cart.itemCount}</span>
               )}
               {cart.total > 0 && (
-                <span className="font-black">· R$ {cart.total.toFixed(2)}</span>
+                <span className="font-black">· {formatCurrency(cart.total)}</span>
               )}
             </button>
 
@@ -584,7 +585,7 @@ function PublicMenuContent() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-gray-800 truncate">{item.recipe_name}</p>
-                        <p className="text-xs font-black mt-0.5" style={{ color: theme }}>R$ {(Number(item.price) * item.quantity).toFixed(2)}</p>
+                        <p className="text-xs font-black mt-0.5" style={{ color: theme }}>{formatCurrency(Number(item.price) * item.quantity)}</p>
                         <div className="flex items-center gap-2 mt-1.5">
                           <button onClick={() => { if (item.quantity > 1) cart.updateQuantity(item.id, item.quantity - 1); else cart.removeItem(item.id); }} className="w-6 h-6 rounded-lg flex items-center justify-center bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500 transition-colors">
                             <Minus size={12} />
@@ -602,7 +603,7 @@ function PublicMenuContent() {
                 <div className="p-5 border-t border-gray-100 bg-gray-50/50">
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-gray-500 font-medium text-sm">Total</span>
-                    <span className="font-black text-xl text-gray-900">R$ {cart.total.toFixed(2)}</span>
+                    <span className="font-black text-xl text-gray-900">{formatCurrency(cart.total)}</span>
                   </div>
                   <motion.button
                     whileTap={{ scale: 0.97 }}
@@ -645,7 +646,7 @@ function PublicMenuContent() {
                   <p className="text-xs opacity-90">Finalizar pedido</p>
                 </div>
               </div>
-              <span className="font-bold text-base">R$ {cart.total.toFixed(2)}</span>
+              <span className="font-bold text-base">{formatCurrency(cart.total)}</span>
             </motion.button>
           </motion.div>
         )}
@@ -764,8 +765,8 @@ function ProductCard({ item, cart, isOnline, theme, onSelectVariation }: { item:
 
         <div className="flex items-end justify-between mt-2 sm:mt-3">
           <div className="flex flex-col">
-            {Boolean(item.em_promocao) && <span className="text-[9px] sm:text-[10px] text-gray-400 line-through">R$ {(Number(item.price) * 1.2).toFixed(2)}</span>}
-            <span className="font-black text-sm sm:text-base" style={{ color: theme }}>R$ {Number(item.price).toFixed(2)}</span>
+            {Boolean(item.em_promocao) && <span className="text-[9px] sm:text-[10px] text-gray-400 line-through">{formatCurrency(Number(item.price) * 1.2)}</span>}
+            <span className="font-black text-sm sm:text-base" style={{ color: theme }}>{formatCurrency(Number(item.price))}</span>
           </div>
 
           {!available ? (
@@ -858,9 +859,9 @@ function CartDrawer({ cart, theme, onClose, onCheckout }: any) {
               </div>
               <div className="flex-1">
                 <p className="font-bold text-gray-800 text-sm">{item.recipe_name}</p>
-                <p className="text-gray-400 text-xs mt-0.5">Un: R$ {Number(item.price).toFixed(2)}</p>
+                <p className="text-gray-400 text-xs mt-0.5">Un: {formatCurrency(Number(item.price))}</p>
                 <div className="flex justify-between items-end mt-2">
-                  <p className="font-bold text-sm" style={{ color: theme }}>R$ {(Number(item.price) * item.quantity).toFixed(2)}</p>
+                  <p className="font-bold text-sm" style={{ color: theme }}>{formatCurrency(Number(item.price) * item.quantity)}</p>
                   <div className="flex items-center bg-gray-50 rounded-lg border border-gray-200 h-7">
                     <button onClick={() => { if (item.quantity > 1) cart.updateQuantity(item.id, item.quantity - 1); else cart.removeItem(item.id); }} className="w-7 h-full flex items-center justify-center text-gray-500 hover:text-red-500"><Minus size={12} /></button>
                     <span className="text-xs font-bold w-4 text-center">{item.quantity}</span>
@@ -876,7 +877,7 @@ function CartDrawer({ cart, theme, onClose, onCheckout }: any) {
           <div className="p-5 border-t border-gray-100 bg-gray-50 pb-8 md:pb-5">
             <div className="flex justify-between items-center mb-4">
               <span className="text-gray-500 font-medium">Total do pedido</span>
-              <span className="text-xl font-black text-gray-900">R$ {cart.total.toFixed(2)}</span>
+              <span className="text-xl font-black text-gray-900">{formatCurrency(cart.total)}</span>
             </div>
             <motion.button
               whileTap={{ scale: 0.98 }}
@@ -1112,12 +1113,12 @@ function CheckoutDrawer(props: any) {
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-5">
               <div className="bg-gray-50 rounded-2xl p-5 space-y-3">
                 <h3 className="font-bold text-gray-900 text-sm mb-2">Resumo de valores</h3>
-                <div className="flex justify-between text-sm text-gray-600"><span>Subtotal</span><span>R$ {cart.total.toFixed(2)}</span></div>
-                {couponDiscount > 0 && <div className="flex justify-between text-sm text-green-600"><span>Desconto</span><span>- R$ {couponDiscount.toFixed(2)}</span></div>}
-                {deliveryType === 'delivery' && <div className="flex justify-between text-sm text-gray-600"><span>Frete</span><span>{deliveryFee === 0 ? 'Grátis' : `R$ ${deliveryFee.toFixed(2)}`}</span></div>}
+                <div className="flex justify-between text-sm text-gray-600"><span>Subtotal</span><span>{formatCurrency(cart.total)}</span></div>
+                {couponDiscount > 0 && <div className="flex justify-between text-sm text-green-600"><span>Desconto</span><span>- {formatCurrency(couponDiscount)}</span></div>}
+                {deliveryType === 'delivery' && <div className="flex justify-between text-sm text-gray-600"><span>Frete</span><span>{deliveryFee === 0 ? 'Grátis' : formatCurrency(deliveryFee)}</span></div>}
                 <div className="border-t border-gray-200 pt-3 flex justify-between items-center">
                   <span className="font-bold text-gray-800">Total Final</span>
-                  <span className="font-black text-xl" style={{ color: theme }}>R$ {(Math.max(0, cart.total - couponDiscount) + deliveryFee).toFixed(2)}</span>
+                  <span className="font-black text-xl" style={{ color: theme }}>{formatCurrency(Math.max(0, cart.total - couponDiscount) + deliveryFee)}</span>
                 </div>
               </div>
 
@@ -1263,7 +1264,7 @@ function VariationDrawer({ item, theme, onClose, onAddToCart }: any) {
                       </div>
                       <span className="font-bold text-gray-800 text-sm">{opt.name}</span>
                     </div>
-                    <span className="font-black text-rose-500">R$ {Number(opt.price).toFixed(2)}</span>
+                    <span className="font-black text-rose-500">{formatCurrency(Number(opt.price))}</span>
                   </label>
                 ))}
               </div>

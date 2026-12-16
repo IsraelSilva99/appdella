@@ -154,9 +154,12 @@ export function validateClient(data: any) {
         if (typeof data.phone !== 'string') {
             errors.push({ field: 'phone', message: 'Telefone inválido' });
         } else {
-            const digits = data.phone.replace(/\D/g, '');
+            let digits = data.phone.replace(/\D/g, '');
+            if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+                digits = digits.slice(2);
+            }
             if (digits.length > 0 && (digits.length < 10 || digits.length > 11)) {
-                errors.push({ field: 'phone', message: 'Telefone deve ter 10 ou 11 dígitos (com DDD)' });
+                errors.push({ field: 'phone', message: 'Telefone deve ter 10 ou 11 dígitos (com DDD, opcionalmente +55)' });
             }
         }
     }

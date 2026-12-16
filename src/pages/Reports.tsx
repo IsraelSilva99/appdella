@@ -4,7 +4,7 @@ import { Printer, CurrencyDollar, Package, TrendUp } from '@phosphor-icons/react
 import { CupcakeIcon } from '../components/CupcakeIcon';
 import { motion } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
-import { formatCurrency, formatDate, formatQuantity } from '../utils/format';
+import { formatCurrency, formatDate, formatQuantity, cleanTransactionNotes } from '../utils/format';
 import PageHeader from '../components/ui/PageHeader';
 
 interface Recipe {
@@ -720,7 +720,7 @@ export default function Reports() {
                 <td>${new Date(t.transaction_date).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</td>
                 <td>
                   ${escapeHtml(t.description)}
-                  ${t.notes ? `<br><small style="color: #666;">${escapeHtml(t.notes)}</small>` : ''}
+                  ${cleanTransactionNotes(t.notes) ? `<br><small style="color: #666;">${escapeHtml(cleanTransactionNotes(t.notes))}</small>` : ''}
                 </td>
                 <td>
                   <span style="color: ${escapeHtml(t.category_color || '#666')}">${escapeHtml(t.category_name || 'Sem Categoria')}</span>

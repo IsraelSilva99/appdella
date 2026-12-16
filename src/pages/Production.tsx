@@ -305,7 +305,13 @@ export default function Production() {
         <div className="space-y-6">
             <PageHeader
                 title="Produção"
-                subtitle="Gerencie seus lotes de produção"
+                subtitle={
+                    usageLoaded
+                        ? (isPro
+                            ? `Gerencie seus lotes de produção · Plano Pro (${usage.production} lotes · ilimitado)`
+                            : `Gerencie seus lotes de produção · Plano Grátis (${usage.production}/${limits.production})`)
+                        : "Gerencie seus lotes de produção"
+                }
                 action={{
                     label: "Novo Lote",
                     onClick: openCreate,

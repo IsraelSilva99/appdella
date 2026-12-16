@@ -275,7 +275,13 @@ export default function Ingredients() {
     <div className="space-y-6">
       <PageHeader
         title="Meus Itens"
-        subtitle={usageLoaded && !isPro ? `Gerencie produtos e embalagens · Plano Grátis (${usage.ingredients}/${limits.ingredients})` : "Gerencie produtos e embalagens"}
+        subtitle={
+          usageLoaded
+            ? (isPro
+              ? `Gerencie produtos e embalagens · Plano Pro (${usage.ingredients} insumos · ilimitado)`
+              : `Gerencie produtos e embalagens · Plano Grátis (${usage.ingredients}/${limits.ingredients})`)
+            : "Gerencie produtos e embalagens"
+        }
         action={{
           label: "Novo Item",
           onClick: () => {

@@ -467,7 +467,13 @@ export default function Recipes() {
     <div className="space-y-6">
       <PageHeader
         title="Minhas Receitas"
-        subtitle={usageLoaded && !isPro ? `Fichas técnicas e precificação · Plano Grátis (${usage.recipes}/${limits.recipes})` : "Fichas técnicas e precificação"}
+        subtitle={
+          usageLoaded
+            ? (isPro
+              ? `Fichas técnicas e precificação · Plano Pro (${usage.recipes} receitas · ilimitado)`
+              : `Fichas técnicas e precificação · Plano Grátis (${usage.recipes}/${limits.recipes})`)
+            : "Fichas técnicas e precificação"
+        }
         action={{
           label: "Nova Receita",
           onClick: () => {
