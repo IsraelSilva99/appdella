@@ -127,10 +127,10 @@ export const updateBatch = async (req: AuthRequest, res: Response): Promise<void
     if (!validateBatch(req.body, true)) { res.status(400).json({ error: 'Dados de produção inválidos.' }); return; }
     const { id } = req.params;
     const { recipe_id, quantity, unit, production_date, expiry_date, status, notes, order_id } = req.body;
-    const orderId = order_id ? Number(order_id) : null;
+    const hasOrderIdInBody = Object.prototype.hasOwnProperty.call(req.body, 'order_id');
 
     const conn = await getConnection();
-let transactionActive = false;
+    let transactionActive = false;
 
     try {
         await conn.beginTransaction();
@@ -140,6 +140,7 @@ let transactionActive = false;
         const [snapshot] = await conn.execute<RowDataPacket[]>('SELECT order_id FROM production_batches WHERE id = ? AND user_id = ?', [id, req.user.id]);
         if (!snapshot.length) throw new BusinessError('Lote não encontrado.', 404);
         const previousOrderId = snapshot[0].order_id == null ? null : Number(snapshot[0].order_id);
+        const orderId = hasOrderIdInBody ? (order_id ? Number(order_id) : null) : previousOrderId;
         const orderIds = [...new Set([previousOrderId, orderId].filter((v): v is number => v != null))].sort((a, b) => a - b);
         for (const linkedId of orderIds) await lockProductionOrder(conn, linkedId, req.user.id);
 

@@ -294,6 +294,44 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
     }
 };
 
+async function revertCompletedBatchesForOrder(conn: any, userId: number, orderId: number): Promise<void> {
+    const [completedBatches] = await conn.execute<RowDataPacket[]>(
+        "SELECT id FROM production_batches WHERE order_id = ? AND user_id = ? AND status = 'concluido' FOR UPDATE",
+        [orderId, userId]
+    );
+    for (const batch of completedBatches) {
+        const batchId = Number(batch.id);
+        const [batchMovements] = await conn.execute<RowDataPacket[]>(
+            "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND batch_id = ? AND type = 'OUT' AND reversed_at IS NULL",
+            [userId, batchId]
+        );
+        for (const mv of batchMovements) {
+            const qty = Number(mv.quantity) || 0;
+            if (qty <= 0) continue;
+            await conn.execute(
+                'UPDATE ingredients SET stock_quantity = stock_quantity + ? WHERE id = ? AND user_id = ?',
+                [qty, mv.ingredient_id, userId]
+            );
+            await conn.execute(
+                "INSERT INTO stock_movements (user_id, order_id, batch_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, ?, 'IN', ?, ?)",
+                [userId, orderId, batchId, mv.ingredient_id, qty, `Estorno Pedido #${orderId} (Lote #${batchId})`]
+            );
+            await conn.execute(
+                'UPDATE stock_movements SET reversed_at = NOW() WHERE id = ? AND user_id = ?',
+                [mv.id, userId]
+            );
+        }
+        await conn.execute(
+            'DELETE FROM transactions WHERE user_id = ? AND batch_id = ?',
+            [userId, batchId]
+        );
+        await conn.execute(
+            "UPDATE production_batches SET status = 'cancelado' WHERE id = ? AND user_id = ?",
+            [batchId, userId]
+        );
+    }
+}
+
 export const refundOrder = async (req: AuthRequest, res: Response): Promise<void> => {
     const conn = await getConnection();
     let transactionActive = false;
@@ -339,41 +377,7 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
         }
 
         // 1b. Reverter lotes de produção concluídos vinculados a esta encomenda (usando batch_id + reversed_at IS NULL)
-        const [completedBatches] = await conn.execute<RowDataPacket[]>(
-            "SELECT id FROM production_batches WHERE order_id = ? AND user_id = ? AND status = 'concluido' FOR UPDATE",
-            [orderId, req.user.id]
-        );
-        for (const batch of completedBatches) {
-            const batchId = Number(batch.id);
-            const [batchMovements] = await conn.execute<RowDataPacket[]>(
-                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND batch_id = ? AND type = 'OUT' AND reversed_at IS NULL",
-                [req.user.id, batchId]
-            );
-            for (const mv of batchMovements) {
-                const qty = Number(mv.quantity) || 0;
-                if (qty <= 0) continue;
-                await conn.execute(
-                    'UPDATE ingredients SET stock_quantity = stock_quantity + ? WHERE id = ? AND user_id = ?',
-                    [qty, mv.ingredient_id, req.user.id]
-                );
-                await conn.execute(
-                    "INSERT INTO stock_movements (user_id, order_id, batch_id, ingredient_id, type, quantity, notes) VALUES (?, ?, ?, ?, 'IN', ?, ?)",
-                    [req.user.id, orderId, batchId, mv.ingredient_id, qty, `Estorno Pedido #${orderId} (Lote #${batchId})`]
-                );
-                await conn.execute(
-                    'UPDATE stock_movements SET reversed_at = NOW() WHERE id = ? AND user_id = ?',
-                    [mv.id, req.user.id]
-                );
-            }
-            await conn.execute(
-                'DELETE FROM transactions WHERE user_id = ? AND batch_id = ?',
-                [req.user.id, batchId]
-            );
-            await conn.execute(
-                "UPDATE production_batches SET status = 'cancelado' WHERE id = ? AND user_id = ?",
-                [batchId, req.user.id]
-            );
-        }
+        await revertCompletedBatchesForOrder(conn, req.user.id, orderId);
 
         // 2. Remover lançamentos financeiros vinculados a esta encomenda (por coluna dedicada order_id, sem tocar lançamentos manuais)
         await conn.execute(
@@ -439,10 +443,13 @@ export const deleteOrder = async (req: AuthRequest, res: Response): Promise<void
             return;
         }
 
-        // Desvincular lotes de produção (evita órfãos corrompidos ou perda de histórico da cozinha)
+        // Reverter eventuais lotes de produção concluídos vinculados antes de desvincular (evita despesa e baixa órfãs)
+        await revertCompletedBatchesForOrder(conn, req.user.id, Number(req.params.id));
+
+        // Desvincular lotes de produção abertos/cancelados
         await conn.execute(
-            'UPDATE production_batches SET order_id = NULL WHERE order_id = ?',
-            [req.params.id]
+            'UPDATE production_batches SET order_id = NULL WHERE order_id = ? AND user_id = ?',
+            [req.params.id, req.user.id]
         );
 
         // Remover lançamentos financeiros vinculados a esta encomenda (ex.: sinal pago antes de excluir) para não deixar órfãos

@@ -254,7 +254,7 @@ export default function Production() {
 
         try {
             await axios.put(`/api/production/batches/${batch.id}`, {
-                recipe_id: batch.recipe_id, quantity: batch.quantity, unit: batch.unit,
+                recipe_id: batch.recipe_id, order_id: batch.order_id ?? null, quantity: batch.quantity, unit: batch.unit,
                 production_date: batch.production_date, expiry_date: batch.expiry_date,
                 status: newStatus, notes: batch.notes,
             }, { headers: headers() });
