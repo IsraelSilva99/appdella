@@ -5,6 +5,7 @@ import { Ticket, Plus, PencilSimple, Trash, WarningCircle, Percent, CurrencyDoll
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
 import PageHeader from '../components/ui/PageHeader';
+import { formatCurrency } from '../utils/format';
 
 interface Coupon {
   id: number;
@@ -227,7 +228,7 @@ export default function Coupons() {
                 ) : (
                   <>
                     <CurrencyDollar size={16} className="text-[var(--ad-primary)]" />
-                    <span className="font-bold text-[var(--ad-primary)] text-lg">R$ {Number(coupon.discount_value).toFixed(2)}</span>
+                    <span className="font-bold text-[var(--ad-primary)] text-lg">{formatCurrency(Number(coupon.discount_value))}</span>
                     <span className="text-[var(--ad-text-secondary)]">de desconto</span>
                   </>
                 )}
@@ -237,7 +238,7 @@ export default function Coupons() {
               {coupon.min_order_value > 0 && (
                 <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)] bg-[var(--ad-surface-alt)] border border-[var(--ad-border-subtle)] px-3 py-2 rounded-md font-medium">
                   <CurrencyDollar size={14} />
-                  Pedido mínimo: R$ {Number(coupon.min_order_value).toFixed(2)}
+                  Pedido mínimo: {formatCurrency(Number(coupon.min_order_value))}
                 </div>
               )}
 

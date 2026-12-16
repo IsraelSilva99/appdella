@@ -29,6 +29,15 @@ export default function PaymentLinks() {
   const [linkToDelete, setLinkToDelete] = useState<PaymentLink | null>(null);
   const [deletingLink, setDeletingLink] = useState(false);
 
+  useEffect(() => {
+    if (!linkToDelete) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deletingLink) setLinkToDelete(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [linkToDelete, deletingLink]);
+
   const fetchLinks = async (silent = false) => {
     try {
       if (!silent) setLoadingLinks(true);

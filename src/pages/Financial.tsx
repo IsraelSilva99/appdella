@@ -79,7 +79,20 @@ export default function Financial() {
 
   const renderMoneyValue = (value: number) => hideValues ? '***' : formatCurrency(value);
   const renderSignedMoneyValue = (value: number) => hideValues ? '***' : `${value >= 0 ? '+' : '-'} ${formatCurrency(Math.abs(value))}`;
-  const renderPercentValue = (value: number) => hideValues ? '***' : `${value.toFixed(1)}%`;
+  const renderPercentValue = (value: number) =>
+    hideValues ? '***' : `${Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+  useEffect(() => {
+    if (!showModal && !deleteModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (deleteModalOpen) { setDeleteModalOpen(false); setTransactionToDelete(null); }
+        else if (showModal) { setShowModal(false); resetForm(); }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showModal, deleteModalOpen]);
 
   useEffect(() => {
     fetchTransactions();

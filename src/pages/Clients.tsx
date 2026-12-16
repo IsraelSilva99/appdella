@@ -63,6 +63,18 @@ export default function Clients() {
     fetchClients();
   }, []);
 
+  useEffect(() => {
+    if (!isModalOpen && !deleteModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (deleteModalOpen && !deleting) { setDeleteModalOpen(false); setClientToDelete(null); }
+        else if (isModalOpen) { setIsModalOpen(false); resetForm(); }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isModalOpen, deleteModalOpen, deleting]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {

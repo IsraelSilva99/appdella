@@ -137,10 +137,17 @@ export const deleteIngredient = async (req: AuthRequest, res: Response): Promise
     const { id } = req.params;
 
     try {
-        const usage = await query('SELECT COUNT(*) as count FROM recipe_ingredients WHERE ingredient_id = ?', [id]) as RowDataPacket[];
+        const usage = await query(
+            'SELECT DISTINCT r.name FROM recipe_ingredients ri JOIN recipes r ON r.id = ri.recipe_id WHERE ri.ingredient_id = ? AND r.user_id = ?',
+            [id, req.user.id]
+        ) as RowDataPacket[];
 
-        if (usage[0].count > 0) {
-            res.status(400).json({ error: 'Cannot delete ingredient used in recipes' });
+        if (usage.length > 0) {
+            const recipeNames = usage.slice(0, 3).map((r: any) => `"${r.name}"`).join(', ');
+            const extra = usage.length > 3 ? ` e mais ${usage.length - 3}` : '';
+            res.status(409).json({
+                error: `Não é possível excluir este insumo pois ele está em uso na(s) receita(s): ${recipeNames}${extra}. Remova-o dessas receitas antes de excluir.`
+            });
             return;
         }
 

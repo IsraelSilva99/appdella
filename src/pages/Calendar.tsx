@@ -140,6 +140,21 @@ export default function Calendar() {
   }, [currentMonth]);
 
   useEffect(() => {
+    if (!isOrderModalOpen && !confirmComplete && !confirmCancel && !confirmDelete && !confirmRefund) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submittingAction) {
+        if (confirmRefund) setConfirmRefund(null);
+        else if (confirmComplete) setConfirmComplete(null);
+        else if (confirmCancel) setConfirmCancel(null);
+        else if (confirmDelete) setConfirmDelete(null);
+        else if (isOrderModalOpen) closeModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOrderModalOpen, confirmComplete, confirmCancel, confirmDelete, confirmRefund, submittingAction]);
+
+  useEffect(() => {
     if (isOrderModalOpen || confirmComplete || confirmCancel || confirmDelete) {
       document.body.style.overflow = 'hidden';
     } else {

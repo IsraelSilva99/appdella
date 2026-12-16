@@ -631,7 +631,7 @@ export default function MenuBuilder() {
                 Novo cardápio
               </button>
 
-              {savedDraft && (
+              {savedDraft && !isCreating && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border border-amber-300 bg-amber-50">
                   <div className="flex items-start gap-3 min-w-0">
                     <WarningCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
