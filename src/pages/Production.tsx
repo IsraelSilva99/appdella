@@ -175,6 +175,18 @@ export default function Production() {
         setForm({ recipe_id: '', order_id: '', quantity: '', unit: 'un', production_date: getTodaySaoPaulo(), expiry_date: '', status: 'planejado', notes: '' });
     };
 
+    useEffect(() => {
+        if (!showModal) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setShowModal(false);
+                resetForm();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showModal]);
+
     const openCreate = () => {
         if (usageLoaded && !isPro && usage.production >= limits.production) {
             setProModalMessage(`Você atingiu o limite de ${limits.production} lotes de produção do plano gratuito (${usage.production}/${limits.production}). Faça o upgrade para o Plano Pro para produção ilimitada!`);
@@ -496,7 +508,7 @@ export default function Production() {
                                 <h3 className="text-base font-semibold text-[var(--ad-text)]">{editingBatch ? 'Editar Lote' : 'Novo Lote de Produção'}</h3>
                                 <button onClick={() => { setShowModal(false); resetForm(); }} className="p-1.5 hover:bg-[var(--ad-surface-alt)] rounded-md text-[var(--ad-text-muted)] transition-colors"><X size={16} /></button>
                             </div>
-                            <div className="overflow-y-auto p-5 space-y-4">
+                            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
                                 <form id="production-form" onSubmit={handleSubmit} className="space-y-4">
                                     <div>
                                         <Select

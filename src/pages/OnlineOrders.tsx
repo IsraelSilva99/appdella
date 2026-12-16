@@ -246,6 +246,15 @@ export default function OnlineOrders() {
     });
 
     useEffect(() => {
+        if (!selectedOrder) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setSelectedOrder(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [selectedOrder]);
+
+    useEffect(() => {
         if (selectedOrder) {
             document.body.style.overflow = 'hidden';
             document.body.style.position = 'fixed';
@@ -458,7 +467,7 @@ export default function OnlineOrders() {
                                 </button>
                             </div>
 
-                            <div className="overflow-y-auto p-5 space-y-5 custom-scrollbar">
+                            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5 custom-scrollbar">
                                 {/* Cliente */}
                                 <div className="p-4 bg-[var(--ad-surface-alt)] rounded-lg border border-[var(--ad-border-subtle)]">
                                     <div className="flex items-start justify-between gap-3">

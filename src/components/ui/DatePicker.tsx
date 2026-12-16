@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay, isSameMonth, parseISO, isBefore, startOfDay, getDay, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -33,18 +34,65 @@ export default function DatePicker({ value, onChange, label, required, minDate, 
         return initial || new Date();
     });
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const popoverRef = useRef<HTMLDivElement>(null);
+    const [coords, setCoords] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 300 });
 
     const selectedDate = getValidDate(value);
 
+    const updatePosition = useCallback(() => {
+        if (!triggerRef.current) return;
+        const rect = triggerRef.current.getBoundingClientRect();
+        const popoverWidth = Math.min(320, window.innerWidth - 24);
+        const popoverHeight = 365;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+
+        let top = rect.bottom + 8;
+        if (spaceBelow < popoverHeight && spaceAbove > spaceBelow) {
+            top = Math.max(12, rect.top - popoverHeight - 8);
+        } else if (top + popoverHeight > window.innerHeight - 12) {
+            top = Math.max(12, window.innerHeight - popoverHeight - 12);
+        }
+
+        let left = rect.right - popoverWidth;
+        if (left < 12) left = Math.max(12, rect.left);
+        if (left + popoverWidth > window.innerWidth - 12) {
+            left = Math.max(12, window.innerWidth - popoverWidth - 12);
+        }
+
+        setCoords({ top, left, width: popoverWidth });
+    }, []);
+
     useEffect(() => {
+        if (!isOpen) return;
+        updatePosition();
+
         const handleClickOutside = (event: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+            const target = event.target as Node;
+            if (
+                containerRef.current && !containerRef.current.contains(target) &&
+                (!popoverRef.current || !popoverRef.current.contains(target))
+            ) {
                 setIsOpen(false);
             }
         };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setIsOpen(false);
+        };
+        const handleReposition = () => updatePosition();
+
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('resize', handleReposition);
+        window.addEventListener('scroll', handleReposition, true);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('resize', handleReposition);
+            window.removeEventListener('scroll', handleReposition, true);
+        };
+    }, [isOpen, updatePosition]);
 
     const monthStart = startOfMonth(currentMonth);
     const monthEnd = endOfMonth(monthStart);
@@ -75,6 +123,7 @@ export default function DatePicker({ value, onChange, label, required, minDate, 
             )}
 
             <button
+                ref={triggerRef}
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className={cn(
@@ -88,15 +137,18 @@ export default function DatePicker({ value, onChange, label, required, minDate, 
                 <CalendarIcon size={18} className={cn("text-gray-400 transition-colors", isOpen && "text-rose-500")} />
             </button>
 
-            <AnimatePresence>
-                {isOpen && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="absolute z-50 mt-2 bg-white border border-gray-100 rounded-3xl shadow-2xl shadow-gray-200/50 p-4 w-[280px] sm:w-[320px] left-1/2 -translate-x-1/2 md:left-auto md:right-0 md:translate-x-0"
-                    >
+            {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                    {isOpen && (
+                        <motion.div
+                            ref={popoverRef}
+                            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                            transition={{ duration: 0.16, ease: "easeOut" }}
+                            style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width }}
+                            className="z-[9999] bg-white border border-gray-200 rounded-3xl shadow-2xl shadow-gray-900/15 p-4 max-h-[calc(100vh-24px)] overflow-y-auto"
+                        >
                         {/* Header */}
                         <div className="flex items-center justify-between mb-4">
                             <h4 className="font-bold text-gray-900 capitalize px-2">
@@ -175,9 +227,11 @@ export default function DatePicker({ value, onChange, label, required, minDate, 
                                 Fechar <X size={12} />
                             </button>
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                        </motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
+            )}
         </div>
     );
 }
