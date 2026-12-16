@@ -310,7 +310,7 @@ export const listOnlineOrders = async (req: AuthRequest, res: Response): Promise
 
         let queryStr = `
             SELECT o.*,
-                   (SELECT COUNT(*) FROM online_order_items oi WHERE oi.online_order_id = o.id) AS items_count
+                   (SELECT COUNT(*) FROM online_order_items oi WHERE oi.order_id = o.id) AS items_count
             FROM online_orders o
             WHERE o.user_id = ?`;
         const params: any[] = [req.user.id];
