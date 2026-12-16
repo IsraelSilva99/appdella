@@ -9,6 +9,8 @@ export const getStats = async (req: AuthRequest, res: Response): Promise<void> =
     try {
         const [recipeCount] = await query('SELECT COUNT(*) as count FROM recipes WHERE user_id = ?', [userId]) as RowDataPacket[];
         const [ingredientCount] = await query('SELECT COUNT(*) as count FROM ingredients WHERE user_id = ?', [userId]) as RowDataPacket[];
+        const [clientCount] = await query('SELECT COUNT(*) as count FROM clients WHERE user_id = ?', [userId]) as RowDataPacket[];
+        const [orderCount] = await query('SELECT COUNT(*) as count FROM orders WHERE user_id = ?', [userId]) as RowDataPacket[];
         const [stockValue] = await query('SELECT SUM(stock_quantity * price_unit) as total FROM ingredients WHERE user_id = ?', [userId]) as RowDataPacket[];
         const [lowStock] = await query('SELECT COUNT(*) as count FROM ingredients WHERE user_id = ? AND stock_quantity <= min_stock_alert', [userId]) as RowDataPacket[];
         const [pendingOnline] = await query('SELECT COUNT(*) as count FROM online_orders WHERE user_id = ? AND status = "pending"', [userId]) as RowDataPacket[];
@@ -66,6 +68,8 @@ export const getStats = async (req: AuthRequest, res: Response): Promise<void> =
         res.json({
             recipes: recipeCount.count,
             ingredients: ingredientCount.count,
+            clients: clientCount.count,
+            orders: orderCount.count,
             stockValue: stockValue.total || 0,
             lowStock: lowStock.count,
             pendingOnline: pendingOnline.count,

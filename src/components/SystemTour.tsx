@@ -37,23 +37,23 @@ export default function SystemTour() {
             position: 'bottom'
         },
         {
-            target: '[data-tour="nav-cadastros"]',
-            title: 'Cadastros Inteligentes',
-            content: 'Cadastre seus Insumos e Receitas aqui. O AppDella calcula o custo de cada produção automaticamente para você nunca mais perder dinheiro.',
-            icon: Package,
+            target: '[data-tour="nav-precificacao"]',
+            title: '1º Passo: Custos e Preços',
+            content: 'Comece sempre por aqui! Cadastre seus Ingredientes, monte sua Receita e o AppDella calcula o custo e o preço ideal de venda na hora — para você nunca mais perder dinheiro.',
+            icon: Sparkles,
             position: 'right'
         },
         {
             target: '[data-tour="nav-agenda"]',
-            title: 'Sua Agenda de Encomendas',
-            content: 'Gerencie todas as suas entregas em um calendário visual e prático. Nunca mais esqueça um pedido ou confunda datas.',
+            title: 'Agenda de Encomendas',
+            content: 'Gerencie todas as suas entregas em um calendário simples. Combine o sinal (entrada) e nunca mais esqueça um pedido.',
             icon: Calendar,
             position: 'right'
         },
         {
             target: '[data-tour="nav-producao"]',
-            title: 'Controle de Produção',
-            content: 'Crie lotes de produção, controle seu estoque e gere listas de compras baseadas na sua demanda real.',
+            title: 'Produção do Dia',
+            content: 'Veja o que produzir hoje, controle seu estoque e gere sua lista de compras automaticamente.',
             icon: Package,
             position: 'right'
         },

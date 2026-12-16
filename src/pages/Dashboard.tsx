@@ -55,6 +55,8 @@ interface UpcomingOrder {
 interface DashboardStats {
   recipes: number;
   ingredients: number;
+  clients?: number;
+  orders?: number;
   stockValue: number;
   lowStock: number;
   pendingOnline: number;
@@ -220,10 +222,48 @@ export default function Dashboard() {
 
   const topProducts: any[] = stats?.topProducts || [];
 
+  const onboardingSteps = [
+    {
+      id: 'ingredients',
+      title: '1. Cadastre seus ingredientes',
+      desc: 'Coloque o que você compra (farinha, açúcar, chocolate, embalagens) para o sistema calcular o custo certinho.',
+      done: (stats?.ingredients || 0) > 0,
+      cta: 'Ir para Ingredientes',
+      path: '/ingredients',
+    },
+    {
+      id: 'recipes',
+      title: '2. Monte uma receita e veja o preço',
+      desc: 'Escolha os ingredientes usados e descubra na hora quanto custa fazer e por quanto vender.',
+      done: (stats?.recipes || 0) > 0,
+      cta: 'Ir para Receitas',
+      path: '/recipes',
+    },
+    {
+      id: 'clients',
+      title: '3. Cadastre uma cliente',
+      desc: 'Salve o nome e o WhatsApp da sua cliente para acompanhar pedidos e entregas.',
+      done: (stats?.clients || 0) > 0,
+      cta: 'Ir para Clientes',
+      path: '/clients',
+    },
+    {
+      id: 'orders',
+      title: '4. Crie sua primeira encomenda',
+      desc: 'Agende a entrega, combine o sinal (entrada) e controle tudo sem esquecer nenhuma data.',
+      done: (stats?.orders || 0) > 0,
+      cta: 'Criar Encomenda',
+      path: '/calendar',
+    },
+  ];
+  const completedOnboardingCount = onboardingSteps.filter(s => s.done).length;
+  const showOnboarding = !loading && !!stats && completedOnboardingCount < onboardingSteps.length;
+  const hasRecipes = (stats?.recipes || 0) > 0;
+
   return (
     <div className="space-y-6">
       {/* Header Aconchegante */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
         <div>
           <h2 className="text-2xl font-bold text-[var(--ad-text)] tracking-tight">
             Visão Geral
@@ -232,13 +272,86 @@ export default function Dashboard() {
             {formatInTimeZone(new Date(), 'America/Sao_Paulo', "EEEE, d 'de' MMMM", { locale: ptBR })}
           </p>
         </div>
+        {!loading && (
+          <Link
+            to={hasRecipes ? '/calendar' : '/ingredients'}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--ad-primary)] hover:bg-[var(--ad-primary-hover)] text-white font-semibold text-sm shadow-sm transition-colors self-start sm:self-auto"
+          >
+            {hasRecipes ? <Calendar size={16} /> : <Boxes size={16} />}
+            {hasRecipes ? 'Nova Encomenda' : 'Cadastrar ingredientes'}
+            <ArrowRight size={15} />
+          </Link>
+        )}
       </div>
+
+      {/* Checklist Primeiros Passos (some automaticamente ao completar tudo) */}
+      {showOnboarding && (
+        <div className="bg-[var(--ad-surface)] border-2 border-rose-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-600">
+                <Sparkles size={14} /> Primeiros Passos
+              </span>
+              <h3 className="text-lg font-bold text-[var(--ad-text)] mt-0.5">
+                Vamos deixar sua cozinha pronta em 4 passos simples
+              </h3>
+            </div>
+            <span className="text-xs font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 self-start sm:self-auto">
+              {completedOnboardingCount} de {onboardingSteps.length} concluídos
+            </span>
+          </div>
+
+          <div className="w-full h-2 bg-rose-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[var(--ad-primary)] transition-all duration-500 rounded-full"
+              style={{ width: `${(completedOnboardingCount / onboardingSteps.length) * 100}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {onboardingSteps.map((step) => (
+              <div
+                key={step.id}
+                className={`flex flex-col justify-between gap-3 p-4 rounded-xl border transition-all ${
+                  step.done
+                    ? 'bg-emerald-50/60 border-emerald-200'
+                    : 'bg-[var(--ad-surface-alt)] border-[var(--ad-border)]'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className={`mt-0.5 flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center ${
+                    step.done ? 'bg-emerald-500 text-white' : 'bg-white border-2 border-rose-300 text-rose-500'
+                  }`}>
+                    {step.done ? <CheckCircle2 size={15} /> : <span className="w-2 h-2 rounded-full bg-rose-400" />}
+                  </div>
+                  <div>
+                    <p className={`text-sm font-bold ${step.done ? 'text-emerald-800 line-through' : 'text-[var(--ad-text)]'}`}>
+                      {step.title}
+                    </p>
+                    <p className="text-xs text-[var(--ad-text-secondary)] mt-0.5 leading-relaxed">
+                      {step.desc}
+                    </p>
+                  </div>
+                </div>
+                {!step.done && (
+                  <Link
+                    to={step.path}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--ad-primary)] hover:bg-[var(--ad-primary-hover)] text-white text-xs font-semibold transition-colors self-start"
+                  >
+                    {step.cta} <ArrowRight size={14} />
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Métricas Principais com Estilo Aconchegante */}
       {loading ? (
         <SkeletonMetrics />
       ) : (
-        <div className="bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-2xl p-5 shadow-[0_2px_12px_rgba(40,25,15,0.03)]">
+        <div data-tour="dashboard-stats" className="bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-2xl p-5 shadow-[0_2px_12px_rgba(40,25,15,0.03)]">
           <div className="flex flex-wrap items-center gap-x-6 sm:gap-x-10 gap-y-4">
             <div className="flex items-baseline gap-2">
               <span className="text-2xl sm:text-3xl font-bold text-[var(--ad-text)] tabular-nums">
