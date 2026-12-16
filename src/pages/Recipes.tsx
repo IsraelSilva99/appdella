@@ -312,10 +312,10 @@ export default function Recipes() {
   const resetForm = () => {
     // Auto-fill from costs settings if available (only for new recipes)
     const laborCostPerHour = costsSummary?.suggested_labor_cost_per_hour
-      ? String(costsSummary.suggested_labor_cost_per_hour)
+      ? String(Number(Number(costsSummary.suggested_labor_cost_per_hour).toFixed(2)))
       : '';
     const overheadPct = costsSummary?.suggested_overhead_percentage
-      ? String(costsSummary.suggested_overhead_percentage)
+      ? String(Number(Number(costsSummary.suggested_overhead_percentage).toFixed(1)))
       : '';
 
     setFormData({
@@ -887,7 +887,7 @@ export default function Recipes() {
                           <div>
                             <label className="block text-xs font-medium text-[var(--ad-text-secondary)] mb-1">Custo Extra/Var (%)</label>
                             <input
-                              type="number" min="0" max="100"
+                              type="number" min="0" max="100" step="0.1"
                               value={formData.overhead_percentage}
                               onChange={(e) => setFormData({ ...formData, overhead_percentage: e.target.value })}
                               className="w-full px-3 py-2 rounded-md border border-[var(--ad-border)] focus:border-[var(--ad-primary)] outline-none text-sm tabular-nums"
@@ -896,7 +896,7 @@ export default function Recipes() {
                           <div>
                             <label className="block text-xs font-medium text-[var(--ad-text-secondary)] mb-1">Taxas Venda (%)</label>
                             <input
-                              type="number" min="0" max="100"
+                              type="number" min="0" max="100" step="0.1"
                               value={formData.tax_percentage}
                               onChange={(e) => setFormData({ ...formData, tax_percentage: e.target.value })}
                               className="w-full px-3 py-2 rounded-md border border-[var(--ad-border)] focus:border-[var(--ad-primary)] outline-none text-sm tabular-nums"
@@ -914,7 +914,7 @@ export default function Recipes() {
                         <div className="flex items-center justify-between mb-3">
                           <label className="text-xs font-bold text-green-800 uppercase">Margem de Lucro (%)</label>
                           <input
-                            type="number" min="0" max="99"
+                            type="number" min="0" max="99" step="0.1"
                             value={formData.profit_margin_percent}
                             onChange={(e) => setFormData({ ...formData, profit_margin_percent: e.target.value })}
                             className="w-20 px-2 py-1.5 rounded border border-green-300 outline-none text-center font-bold text-sm tabular-nums text-green-900 bg-white"

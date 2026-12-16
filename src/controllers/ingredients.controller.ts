@@ -5,6 +5,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { recalculateAffectedRecipes } from '../services/recipeCost.service';
 import { getSubscriptionState, FREE_LIMITS } from '../utils/subscription.js';
+import { normalizeUnit } from '../utils/unitConverter';
 
 export const getIngredients = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
@@ -29,6 +30,11 @@ export const createIngredient = async (req: AuthRequest, res: Response): Promise
     }
 
     const { name, price_unit, unit, category_id, min_stock_alert, type } = req.body;
+    const normalizedUnit = normalizeUnit(unit);
+    if (!normalizedUnit) {
+        res.status(400).json({ error: `Unidade inválida: "${unit}". Use kg, g, mg, L, ml, un, m ou cm.` });
+        return;
+    }
 
     try {
         // Verificar Limite para usuários Free
@@ -58,9 +64,9 @@ export const createIngredient = async (req: AuthRequest, res: Response): Promise
         const result = await query(`
       INSERT INTO ingredients (user_id, name, price_unit, unit, category_id, min_stock_alert, type)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `, [req.user.id, name, price_unit, unit, category_id || null, min_stock_alert || 0, type || 'ingredient']) as ResultSetHeader;
+    `, [req.user.id, name, price_unit, normalizedUnit, category_id || null, min_stock_alert || 0, type || 'ingredient']) as ResultSetHeader;
 
-        res.json({ id: result.insertId, ...req.body });
+        res.json({ id: result.insertId, ...req.body, unit: normalizedUnit });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: 'Failed to create ingredient' });
@@ -72,6 +78,11 @@ export const updateIngredient = async (req: AuthRequest, res: Response): Promise
     if (errors.length) { res.status(400).json({ error: 'Dados inválidos', details: errors }); return; }
     const { id } = req.params;
     const { name, price_unit, unit, category_id, min_stock_alert, type } = req.body;
+    const normalizedUnit = normalizeUnit(unit);
+    if (!normalizedUnit) {
+        res.status(400).json({ error: `Unidade inválida: "${unit}". Use kg, g, mg, L, ml, un, m ou cm.` });
+        return;
+    }
 
     try {
         const ingredients = await query('SELECT * FROM ingredients WHERE id = ? AND user_id = ?', [id, req.user.id]) as RowDataPacket[];
@@ -95,11 +106,17 @@ export const updateIngredient = async (req: AuthRequest, res: Response): Promise
             }
         }
 
+        const normalizedUnit = normalizeUnit(unit);
+        if (!normalizedUnit) {
+            res.status(400).json({ error: `Unidade inválida: "${unit}". Use kg, g, mg, L, ml, un, m ou cm.` });
+            return;
+        }
+
         await query(`
       UPDATE ingredients 
       SET name = ?, price_unit = ?, unit = ?, category_id = ?, min_stock_alert = ?, type = ?
       WHERE id = ? AND user_id = ?
-    `, [name, price_unit, unit, category_id || null, min_stock_alert || 0, type || 'ingredient', id, req.user.id]);
+    `, [name, price_unit, normalizedUnit, category_id || null, min_stock_alert || 0, type || 'ingredient', id, req.user.id]);
 
         // Se o preço foi alterado, recalcular custos de todas as receitas afetadas em background.
         // A cascata para receitas-pai (sub-receitas) acontece automaticamente dentro do service.

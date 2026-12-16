@@ -1,5 +1,5 @@
 import { RowDataPacket } from 'mysql2';
-import { calculateCost } from '../utils/unitConverter';
+import { convertUnit, normalizeUnit } from '../utils/unitConverter';
 
 export interface ResolvedIngredient {
     ingredient_id: number;
@@ -72,7 +72,7 @@ export async function expandRecipeToIngredients(
         if (comp.ingredient_id) {
             // Validar ownership e pegar detalhes do ingrediente
             const [ings] = await conn.execute(
-                'SELECT id, price_unit, unit FROM ingredients WHERE id = ? AND user_id = ?',
+                'SELECT id, name, price_unit, unit FROM ingredients WHERE id = ? AND user_id = ?',
                 [comp.ingredient_id, userId]
             ) as RowDataPacket[][];
 
@@ -80,10 +80,18 @@ export async function expandRecipeToIngredients(
                 throw new Error(`Ingrediente ${comp.ingredient_id} não encontrado ou sem permissão.`);
             }
 
-            const ingBaseUnit = ings[0].unit;
-            // Para encontrar a quantidade normalizada, convertemos o custo para a base 1 e dividimos?
-            // Não, o calculateCost(qty, unit_from, 1, unit_to) nos dá o fator de conversão de qty!
-            const normalizedQty = calculateCost(requiredQuantity, comp.unit as any, 1, ingBaseUnit as any) || requiredQuantity;
+            const ingName = ings[0].name || `#${comp.ingredient_id}`;
+            const ingBaseUnit = normalizeUnit(ings[0].unit);
+            const compUnit = normalizeUnit(comp.unit) || ingBaseUnit;
+
+            if (!ingBaseUnit || !compUnit) {
+                throw new Error(`Unidade inválida para o ingrediente "${ingName}" (receita: "${comp.unit ?? 'vazia'}", estoque: "${ings[0].unit ?? 'vazia'}"). Corrija a unidade antes de concluir.`);
+            }
+
+            const normalizedQty = convertUnit(requiredQuantity, compUnit, ingBaseUnit);
+            if (normalizedQty === null || !Number.isFinite(normalizedQty)) {
+                throw new Error(`Unidades incompatíveis para o ingrediente "${ingName}": a receita usa "${compUnit}" e o estoque usa "${ingBaseUnit}".`);
+            }
 
             resolved.push({
                 ingredient_id: comp.ingredient_id,

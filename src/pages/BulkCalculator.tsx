@@ -20,6 +20,8 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { clsx } from 'clsx';
 import { formatCurrency } from '../utils/format';
+import { convertUnit, normalizeUnit } from '../utils/unitConverter';
+import { technicalPrice } from '../utils/technicalPrice';
 import PageHeader from '../components/ui/PageHeader';
 
 interface Recipe {
@@ -198,10 +200,17 @@ export default function BulkCalculator() {
                 const isSubRecipe = !!ing.sub_recipe_id;
                 const itemId = isSubRecipe ? `sub_${ing.sub_recipe_id}` : `ing_${ing.ingredient_id}`;
                 const itemName = isSubRecipe ? ing.sub_recipe_name : ing.ingredient_name;
-                const itemUnit = isSubRecipe ? ing.sub_recipe_unit : ing.ingredient_unit;
+                const targetUnit = (isSubRecipe ? ing.sub_recipe_unit : ing.ingredient_unit) || 'un';
+                const recipeLineUnit = ing.unit || targetUnit;
 
-                // Quantidade exigida proporcionalmente
-                const requiredQty = ing.quantity * multiplier;
+                // Quantidade exigida proporcionalmente na unidade da receita
+                const rawRequiredQty = ing.quantity * multiplier;
+                const convertedQty = !isSubRecipe
+                    ? convertUnit(rawRequiredQty, recipeLineUnit, targetUnit)
+                    : rawRequiredQty;
+
+                const finalUnit = convertedQty !== null ? (normalizeUnit(targetUnit) || targetUnit) : recipeLineUnit;
+                const requiredQty = convertedQty !== null ? convertedQty : rawRequiredQty;
 
                 // O backend já envia o 'cost' como o custo total processado desta linha para a receita base
                 const baseLineCost = ing.cost || 0;
@@ -209,15 +218,16 @@ export default function BulkCalculator() {
 
                 baseCostTotal += requiredCost;
 
-                if (ingredientsMap.has(itemId)) {
-                    const existing = ingredientsMap.get(itemId)!;
+                const mapKey = `${itemId}__${finalUnit}`;
+                if (ingredientsMap.has(mapKey)) {
+                    const existing = ingredientsMap.get(mapKey)!;
                     existing.totalQuantity += requiredQty;
                     existing.totalCost += requiredCost;
                 } else {
-                    ingredientsMap.set(itemId, {
+                    ingredientsMap.set(mapKey, {
                         ingredient_id: itemId,
                         name: itemName || 'Item Desconhecido',
-                        unit: itemUnit || 'un',
+                        unit: finalUnit || 'un',
                         totalQuantity: requiredQty,
                         totalCost: requiredCost,
                         currentStock: 0
@@ -231,13 +241,11 @@ export default function BulkCalculator() {
             a.name.localeCompare(b.name)
         );
 
-        // Cálculos Financeiros Finais
-        // Custo Total = Ingredientes + Extras
+        // Cálculos Financeiros Finais (fórmula oficial AppDella: margem sobre o preço de venda)
         const totalCost = baseCostTotal + extraCosts;
-        // Lucro = Custo Total * (Margem / 100)
-        const profitAmount = totalCost * (globalMargin / 100);
-        // Preço Sugerido = Custo Total + Lucro
-        const suggestedPrice = totalCost + profitAmount;
+        const safeMargin = Math.min(Math.max(globalMargin, 0), 99);
+        const suggestedPrice = technicalPrice(totalCost, safeMargin, 0);
+        const profitAmount = Math.max(0, suggestedPrice - totalCost);
 
         return {
             consolidatedIngredients: consolidatedList,

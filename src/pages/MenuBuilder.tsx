@@ -8,6 +8,7 @@ import ImageUploader from '../components/ImageUploader';
 import PageHeader from '../components/ui/PageHeader';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import { getApiError, isProPlanError } from '../utils/apiError';
+import { technicalPrice } from '../utils/technicalPrice';
 
 interface Recipe {
   id: number;
@@ -357,7 +358,7 @@ export default function MenuBuilder() {
   const addItemToSection = (sectionIndex: number) => {
     if (recipes.length === 0) return toast.warning('Nenhum produto base encontrado');
     const recipe = recipes[0];
-    const price = recipe.unit_cost * (1 + recipe.profit_margin_percent / 100);
+    const price = technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number((recipe as any).tax_percentage || 0));
 
     const newSections = [...menu.sections];
     newSections[sectionIndex].items.push({
@@ -377,7 +378,7 @@ export default function MenuBuilder() {
       const recipe = recipes.find(r => r.id === Number(value));
       if (recipe) {
         item.recipe_id = recipe.id;
-        item.price = parseFloat((recipe.unit_cost * (1 + recipe.profit_margin_percent / 100)).toFixed(2));
+        item.price = parseFloat(technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number((recipe as any).tax_percentage || 0)).toFixed(2));
         item.description_override = recipe.description || '';
       }
     } else {

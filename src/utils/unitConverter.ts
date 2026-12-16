@@ -7,61 +7,69 @@
  * - Unidades: un (unidades)
  */
 
-export type Unit = 'kg' | 'g' | 'mg' | 'L' | 'ml' | 'un';
+export type Unit = 'kg' | 'g' | 'mg' | 'L' | 'ml' | 'un' | 'm' | 'cm';
 
 export interface UnitCategory {
-  type: 'mass' | 'volume' | 'unit';
+  type: 'mass' | 'volume' | 'unit' | 'length';
   baseUnit: Unit;
   conversions: Record<Unit, number>;
+}
+
+const UNIT_ALIASES: Record<string, Unit> = {
+  kg: 'kg', kilo: 'kg', kilos: 'kg', quilo: 'kg', quilos: 'kg', quilograma: 'kg', quilogramas: 'kg',
+  g: 'g', gr: 'g', grama: 'g', gramas: 'g',
+  mg: 'mg', miligrama: 'mg', miligramas: 'mg',
+  l: 'L', lt: 'L', lts: 'L', litro: 'L', litros: 'L',
+  ml: 'ml', mililitro: 'ml', mililitros: 'ml',
+  un: 'un', und: 'un', unid: 'un', unidade: 'un', unidades: 'un', pct: 'un', cx: 'un',
+  m: 'm', mt: 'm', metro: 'm', metros: 'm',
+  cm: 'cm', centimetro: 'cm', centimetros: 'cm', 'centímetro': 'cm', 'centímetros': 'cm',
+};
+
+/**
+ * Normaliza uma string de unidade (inclusive legadas como "gramas", "KG", "l")
+ * para uma unidade canônica. Retorna null se inválida/vazia.
+ */
+export function normalizeUnit(raw: unknown): Unit | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+  return UNIT_ALIASES[cleaned] ?? null;
 }
 
 const UNIT_CATEGORIES: Record<string, UnitCategory> = {
   mass: {
     type: 'mass',
     baseUnit: 'g',
-    conversions: {
-      kg: 1000,
-      g: 1,
-      mg: 0.001,
-      L: 0,
-      ml: 0,
-      un: 0
-    }
+    conversions: { kg: 1000, g: 1, mg: 0.001, L: 0, ml: 0, un: 0, m: 0, cm: 0 }
   },
   volume: {
     type: 'volume',
     baseUnit: 'ml',
-    conversions: {
-      L: 1000,
-      ml: 1,
-      kg: 0,
-      g: 0,
-      mg: 0,
-      un: 0
-    }
+    conversions: { L: 1000, ml: 1, kg: 0, g: 0, mg: 0, un: 0, m: 0, cm: 0 }
+  },
+  length: {
+    type: 'length',
+    baseUnit: 'cm',
+    conversions: { m: 100, cm: 1, kg: 0, g: 0, mg: 0, L: 0, ml: 0, un: 0 }
   },
   unit: {
     type: 'unit',
     baseUnit: 'un',
-    conversions: {
-      un: 1,
-      kg: 0,
-      g: 0,
-      mg: 0,
-      L: 0,
-      ml: 0
-    }
+    conversions: { un: 1, kg: 0, g: 0, mg: 0, L: 0, ml: 0, m: 0, cm: 0 }
   }
 };
 
 /**
- * Identifica a categoria de uma unidade (massa, volume ou unidade)
+ * Identifica a categoria de uma unidade (massa, volume, comprimento ou unidade)
  */
 export function getUnitCategory(unit: Unit): UnitCategory {
   if (['kg', 'g', 'mg'].includes(unit)) {
     return UNIT_CATEGORIES.mass;
   } else if (['L', 'ml'].includes(unit)) {
     return UNIT_CATEGORIES.volume;
+  } else if (['m', 'cm'].includes(unit)) {
+    return UNIT_CATEGORIES.length;
   } else {
     return UNIT_CATEGORIES.unit;
   }
@@ -89,24 +97,28 @@ export function areUnitsCompatible(unit1: Unit, unit2: Unit): boolean {
  * convertUnit(500, 'ml', 'L') // 0.5
  * convertUnit(1, 'kg', 'L') // null (incompatível)
  */
-export function convertUnit(value: number, fromUnit: Unit, toUnit: Unit): number | null {
+export function convertUnit(value: number, fromUnit: Unit | string, toUnit: Unit | string): number | null {
+  const normFrom = normalizeUnit(fromUnit);
+  const normTo = normalizeUnit(toUnit);
+  if (!normFrom || !normTo) return null;
+
   // Se as unidades são as mesmas, retorna o valor original
-  if (fromUnit === toUnit) {
+  if (normFrom === normTo) {
     return value;
   }
 
   // Verifica compatibilidade
-  if (!areUnitsCompatible(fromUnit, toUnit)) {
+  if (!areUnitsCompatible(normFrom, normTo)) {
     return null;
   }
 
-  const category = getUnitCategory(fromUnit);
+  const category = getUnitCategory(normFrom);
   
   // Converte para a unidade base
-  const baseValue = value * category.conversions[fromUnit];
+  const baseValue = value * category.conversions[normFrom];
   
   // Converte da unidade base para a unidade destino
-  const result = baseValue / category.conversions[toUnit];
+  const result = baseValue / category.conversions[normTo];
   
   return result;
 }
@@ -186,7 +198,7 @@ export function calculateCost(
 /**
  * Lista todas as unidades disponíveis
  */
-export const AVAILABLE_UNITS: Unit[] = ['kg', 'g', 'mg', 'L', 'ml', 'un'];
+export const AVAILABLE_UNITS: Unit[] = ['kg', 'g', 'mg', 'L', 'ml', 'un', 'm', 'cm'];
 
 /**
  * Descrições amigáveis das unidades
@@ -197,5 +209,7 @@ export const UNIT_LABELS: Record<Unit, string> = {
   mg: 'Miligrama',
   L: 'Litro',
   ml: 'Mililitro',
-  un: 'Unidade'
+  un: 'Unidade',
+  m: 'Metro',
+  cm: 'Centímetro'
 };
