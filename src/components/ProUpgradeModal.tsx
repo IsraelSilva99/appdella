@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Rocket, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { PRO_PLANS, formatPlanBRL } from '../shared/plans';
 
 interface ProUpgradeModalProps {
     isOpen: boolean;
@@ -68,7 +69,17 @@ export default function ProUpgradeModal({ isOpen, onClose, title, message }: Pro
                             ))}
                         </ul>
 
-                        <div className="pt-4 space-y-3">
+                        <div className="bg-rose-50/70 border border-rose-100 rounded-2xl p-3.5 text-center space-y-1">
+                            <p className="text-xs font-bold uppercase tracking-wider text-rose-600">Planos Pro a partir de</p>
+                            <p className="text-2xl font-black text-gray-900">
+                                R$ {formatPlanBRL(PRO_PLANS.yearly.monthlyPrice)}<span className="text-sm font-semibold text-gray-500">/mês no anual</span>
+                            </p>
+                            <p className="text-[11px] text-gray-500 font-medium">
+                                Semestral R$ {formatPlanBRL(PRO_PLANS.semiannual.monthlyPrice)}/mês · Trimestral R$ {formatPlanBRL(PRO_PLANS.quarterly.monthlyPrice)}/mês
+                            </p>
+                        </div>
+
+                        <div className="pt-2 space-y-3">
                             <button
                                 onClick={() => {
                                     onClose();

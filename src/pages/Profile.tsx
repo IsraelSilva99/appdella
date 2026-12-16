@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { User, EnvelopeSimple, Lock, Camera, CheckCircle, WarningCircle, X, Image as ImageIcon, Lightbulb, ShieldCheck, TrendUp, CaretRight, Key, Users } from '@phosphor-icons/react';
+import { PRO_PLANS, formatPlanBRL } from '../shared/plans';
 import { useAuth } from '../context/AuthContext';
 import { getSubscriptionState } from '../utils/subscription';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -308,14 +309,16 @@ export default function Profile() {
                     Selecionado
                   </div>
                 )}
-                <p className="text-xs font-bold text-[var(--ad-text-muted)] uppercase tracking-widest mb-1">Trimestral</p>
-                <div className="flex items-baseline gap-1 mb-4">
-                  <span className="text-2xl font-black text-[var(--ad-text)]">R$ 79,90</span>
+                <p className="text-xs font-bold text-[var(--ad-text-muted)] uppercase tracking-widest mb-1">{PRO_PLANS.quarterly.label}</p>
+                <div className="flex items-baseline gap-1 mb-1">
+                  <span className="text-2xl font-black text-[var(--ad-text)]">R$ {formatPlanBRL(PRO_PLANS.quarterly.monthlyPrice)}</span>
+                  <span className="text-xs font-semibold text-[var(--ad-text-secondary)]">/mês</span>
                 </div>
+                <p className="text-[11px] text-[var(--ad-text-muted)] mb-4">Total R$ {formatPlanBRL(PRO_PLANS.quarterly.totalPrice)} a cada 3 meses</p>
                 <div className="space-y-3 mb-6 flex-1">
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <CheckCircle size={14} className="text-green-500" />
-                    <span>R$ 26,63 por mês</span>
+                    <span>Acesso completo por 3 meses</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <CheckCircle size={14} className="text-green-500" />
@@ -351,18 +354,20 @@ export default function Profile() {
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[var(--ad-primary)] text-white text-[10px] font-bold px-4 py-1 rounded-full uppercase tracking-widest whitespace-nowrap shadow-sm">
                   {selectedPlan === 'semiannual' ? '⭐ Selecionado ⭐' : 'Mais Popular ⭐'}
                 </div>
-                <p className="text-xs font-bold text-[var(--ad-primary)] uppercase tracking-widest mb-1">Semestral</p>
-                <div className="flex items-baseline gap-1 mb-4">
-                  <span className="text-3xl font-black text-[var(--ad-text)]">R$ 139,90</span>
+                <p className="text-xs font-bold text-[var(--ad-primary)] uppercase tracking-widest mb-1">{PRO_PLANS.semiannual.label}</p>
+                <div className="flex items-baseline gap-1 mb-1">
+                  <span className="text-3xl font-black text-[var(--ad-text)]">R$ {formatPlanBRL(PRO_PLANS.semiannual.monthlyPrice)}</span>
+                  <span className="text-xs font-semibold text-[var(--ad-text-secondary)]">/mês</span>
                 </div>
+                <p className="text-[11px] text-[var(--ad-text-muted)] mb-4">Total R$ {formatPlanBRL(PRO_PLANS.semiannual.totalPrice)} a cada 6 meses</p>
                 <div className="space-y-3 mb-6 flex-1">
                   <div className="flex items-center gap-2 text-sm text-[var(--ad-text)] font-semibold">
                     <CheckCircle size={16} className="text-[var(--ad-primary)]" />
-                    <span>R$ 23,31 /mês</span>
+                    <span>Economia de {PRO_PLANS.semiannual.savingsPercent}%</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <CheckCircle size={14} className="text-green-500" />
-                    <span>Economia de 15%</span>
+                    <span>Acesso completo por 6 meses</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <Users size={14} className="text-[var(--ad-primary)]" />
@@ -397,14 +402,16 @@ export default function Profile() {
                     Selecionado
                   </div>
                 )}
-                <p className="text-xs font-bold text-[var(--ad-text-muted)] uppercase tracking-widest mb-1">Anual</p>
-                <div className="flex items-baseline gap-1 mb-4">
-                  <span className="text-2xl font-black text-[var(--ad-text)]">R$ 259,90</span>
+                <p className="text-xs font-bold text-[var(--ad-text-muted)] uppercase tracking-widest mb-1">{PRO_PLANS.yearly.label}</p>
+                <div className="flex items-baseline gap-1 mb-1">
+                  <span className="text-2xl font-black text-[var(--ad-text)]">R$ {formatPlanBRL(PRO_PLANS.yearly.monthlyPrice)}</span>
+                  <span className="text-xs font-semibold text-[var(--ad-text-secondary)]">/mês</span>
                 </div>
+                <p className="text-[11px] text-[var(--ad-text-muted)] mb-4">Total R$ {formatPlanBRL(PRO_PLANS.yearly.totalPrice)} por 12 meses</p>
                 <div className="space-y-3 mb-6 flex-1">
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <CheckCircle size={14} className="text-green-500" />
-                    <span>R$ 21,65 /mês</span>
+                    <span>Economia de {PRO_PLANS.yearly.savingsPercent}%</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[var(--ad-text-secondary)]">
                     <CheckCircle size={14} className="text-green-500" />

@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import axios from 'axios';
 import { processOrderCompletion } from '../utils/orderProcessor';
 import { decrypt } from '../utils/crypto';
+import { getProPlan } from '../shared/plans';
 
 dotenv.config({ path: '.env.local' });
 
@@ -196,16 +197,9 @@ export const createCheckout = async (req: Request, res: Response) => {
             appUrl = `${protocol}://${req.get('host')}`;
         }
 
-        let title = 'Plano Pro Trimestral - AppDella';
-        let price = 79.90;
-
-        if (plan === 'semiannual') {
-            title = 'Plano Pro Semestral - AppDella';
-            price = 139.90;
-        } else if (plan === 'yearly') {
-            title = 'Plano Pro Anual - AppDella';
-            price = 259.90;
-        }
+        const selectedPlan = getProPlan(plan);
+        const title = selectedPlan.checkoutTitle;
+        const price = selectedPlan.totalPrice;
 
         const external_reference = JSON.stringify({
             user_id: userId,

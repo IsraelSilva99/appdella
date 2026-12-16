@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { PRO_PLANS, formatPlanBRL } from '../shared/plans';
 import {
     Store, LineChart, CheckCircle2, ShoppingBag,
     Star, Quote, ChevronDown, ChevronUp, ChevronRight, ShieldCheck,
@@ -787,15 +788,15 @@ export default function LandingPage() {
 
                             {/* TRIMESTRAL */}
                             <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-200 flex flex-col h-full hover:shadow-lg transition-shadow">
-                                <h3 className="text-xl font-bold text-gray-900 mb-1">Trimestral</h3>
+                                <h3 className="text-xl font-bold text-gray-900 mb-1">{PRO_PLANS.quarterly.label}</h3>
                                 <p className="text-gray-400 text-sm mb-6">Acesso total para escalar.</p>
                                 <div className="mb-8">
                                     <div className="flex items-end gap-1 text-gray-900">
                                         <span className="text-lg font-bold">R$</span>
-                                        <span className="text-5xl font-extrabold tracking-tighter">79</span>
-                                        <span className="text-lg font-bold mb-1">,90</span>
+                                        <span className="text-5xl font-extrabold tracking-tighter">{Math.floor(PRO_PLANS.quarterly.monthlyPrice)}</span>
+                                        <span className="text-lg font-bold mb-1">,{formatPlanBRL(PRO_PLANS.quarterly.monthlyPrice).split(',')[1]}/mês</span>
                                     </div>
-                                    <span className="inline-block bg-gray-100 text-gray-700 font-bold px-3 py-1 rounded-md text-xs mt-2">≈ R$ 26,63 / mês</span>
+                                    <span className="inline-block bg-gray-100 text-gray-700 font-bold px-3 py-1 rounded-md text-xs mt-2">R$ {formatPlanBRL(PRO_PLANS.quarterly.totalPrice)} / trimestre</span>
                                 </div>
                                 <ul className="space-y-3 mb-8 flex-1 border-t border-gray-100 pt-6">
                                     {['Fichas Técnicas Ilimitadas', 'Cardápio Digital Pessoal', 'Receba via Pix / Cartão', 'Gestão de Pedidos'].map((f, i) => (
@@ -815,15 +816,15 @@ export default function LandingPage() {
                                 <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-yellow-400 text-yellow-900 px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider shadow-lg whitespace-nowrap flex items-center gap-1">
                                     <Star size={12} fill="currentColor" /> Mais Popular
                                 </div>
-                                <h3 className="text-xl font-black text-white mb-1">Semestral</h3>
+                                <h3 className="text-xl font-black text-white mb-1">{PRO_PLANS.semiannual.label}</h3>
                                 <p className="text-rose-100 text-sm mb-6">Equilíbrio perfeito de valor e tempo.</p>
                                 <div className="mb-8">
                                     <div className="flex items-end gap-1 text-white">
                                         <span className="text-lg font-bold">R$</span>
-                                        <span className="text-5xl font-extrabold tracking-tighter">139</span>
-                                        <span className="text-lg font-bold mb-1">,90</span>
+                                        <span className="text-5xl font-extrabold tracking-tighter">{Math.floor(PRO_PLANS.semiannual.monthlyPrice)}</span>
+                                        <span className="text-lg font-bold mb-1">,{formatPlanBRL(PRO_PLANS.semiannual.monthlyPrice).split(',')[1]}/mês</span>
                                     </div>
-                                    <span className="inline-block bg-white/20 text-white font-bold px-3 py-1 rounded-md text-xs mt-2">R$ 23,31 / mês — 15% OFF</span>
+                                    <span className="inline-block bg-white/20 text-white font-bold px-3 py-1 rounded-md text-xs mt-2">R$ {formatPlanBRL(PRO_PLANS.semiannual.totalPrice)} / semestre — {PRO_PLANS.semiannual.savingsPercent}% OFF</span>
                                 </div>
                                 <ul className="space-y-3 mb-8 flex-1 border-t border-rose-400/50 pt-6">
                                     {['Tudo do plano Trimestral', 'Assistente IA Chef', 'Notificações de Validade', 'Suporte Prioritário VIP'].map((f, i) => (
@@ -840,15 +841,15 @@ export default function LandingPage() {
 
                             {/* ANUAL */}
                             <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-gray-200 flex flex-col h-full hover:shadow-lg transition-shadow">
-                                <h3 className="text-xl font-bold text-gray-900 mb-1">Anual</h3>
+                                <h3 className="text-xl font-bold text-gray-900 mb-1">{PRO_PLANS.yearly.label}</h3>
                                 <p className="text-gray-400 text-sm mb-6">Para profissionais estabelecidas.</p>
                                 <div className="mb-8">
                                     <div className="flex items-end gap-1 text-gray-900">
                                         <span className="text-lg font-bold">R$</span>
-                                        <span className="text-5xl font-extrabold tracking-tighter">259</span>
-                                        <span className="text-lg font-bold mb-1">,90</span>
+                                        <span className="text-5xl font-extrabold tracking-tighter">{Math.floor(PRO_PLANS.yearly.monthlyPrice)}</span>
+                                        <span className="text-lg font-bold mb-1">,{formatPlanBRL(PRO_PLANS.yearly.monthlyPrice).split(',')[1]}/mês</span>
                                     </div>
-                                    <span className="inline-block bg-green-100 text-green-800 font-bold px-3 py-1 rounded-md text-xs mt-2">Máx. economia: R$ 21,65 / mês</span>
+                                    <span className="inline-block bg-green-100 text-green-800 font-bold px-3 py-1 rounded-md text-xs mt-2">Máx. economia ({PRO_PLANS.yearly.savingsPercent}% OFF): R$ {formatPlanBRL(PRO_PLANS.yearly.totalPrice)} / ano</span>
                                 </div>
                                 <ul className="space-y-3 mb-8 flex-1 border-t border-gray-100 pt-6">
                                     {['Tudo do plano Semestral', 'Menor valor mensal', 'Tranquilidade por 1 ano', 'Proteção contra reajustes'].map((f, i) => (
