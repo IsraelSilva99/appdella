@@ -440,10 +440,18 @@ let transactionActive = false;
                         }
                     } else if (extRef.type === 'standalone_payment') {
                         // --- PAGAMENTO AVULSO ---
-                        await conn.query(
-                            'UPDATE standalone_payment_links SET status = \'paid\', paid_at = NOW() WHERE mp_preference_id = ? AND user_id = ?',
+                        const [updResult]: any = await conn.query(
+                            "UPDATE standalone_payment_links SET status = 'paid', paid_at = NOW() WHERE mp_preference_id = ? AND user_id = ?",
                             [extRef.uuid, extRef.user_id]
                         );
+                        if (!updResult?.affectedRows) {
+                            // Link foi removido antes da confirmação do MP: registra mesmo assim para não perder entrada real de dinheiro
+                            const paidAmount = Number(sale_value) || 0;
+                            await conn.query(
+                                "INSERT INTO standalone_payment_links (user_id, mp_preference_id, init_point, description, amount, status, paid_at) VALUES (?, ?, '', ?, ?, 'paid', NOW())",
+                                [extRef.user_id, extRef.uuid || String(paymentId), 'Cobrança Avulsa (link removido)', paidAmount]
+                            );
+                        }
                         console.log(`[✅ Avulso] Pagamento do link ${extRef.uuid} efetuado.`);
                     } else {
                         // --- PLANO PRO / ASSINATURAS ---
@@ -712,6 +720,8 @@ export const getStandaloneLinks = async (req: Request, res: Response) => {
 };
 
 export const deleteStandaloneLink = async (req: Request, res: Response) => {
+    const conn = await getConnection();
+    let transactionActive = false;
     try {
         const userId = (req as any).user.id;
         const linkId = Number(req.params.id);
@@ -719,28 +729,81 @@ export const deleteStandaloneLink = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'ID de link inválido.' });
         }
 
-        const [rows] = await pool.query(
-            'SELECT id, status FROM standalone_payment_links WHERE id = ? AND user_id = ?',
+        await conn.beginTransaction();
+        transactionActive = true;
+
+        const [rows] = await conn.execute(
+            'SELECT id, status, init_point FROM standalone_payment_links WHERE id = ? AND user_id = ? FOR UPDATE',
             [linkId, userId]
         ) as any[];
 
         if (!rows || rows.length === 0) {
+            await conn.rollback();
+            transactionActive = false;
             return res.status(404).json({ error: 'Link não encontrado.' });
         }
 
         if (rows[0].status === 'paid') {
+            await conn.rollback();
+            transactionActive = false;
             return res.status(400).json({ error: 'Links já pagos não podem ser excluídos para manter seu histórico financeiro.' });
         }
 
-        await pool.query(
-            'DELETE FROM standalone_payment_links WHERE id = ? AND user_id = ?',
+        // Tenta expirar a preferência no Mercado Pago para impedir pagamentos futuros pelo link antigo
+        const initPoint = String(rows[0].init_point || '');
+        let mpPrefId: string | null = null;
+        try {
+            if (initPoint) {
+                const parsedUrl = new URL(initPoint);
+                mpPrefId = parsedUrl.searchParams.get('pref_id');
+            }
+        } catch { /* URL inválida ou vazia */ }
+
+        if (mpPrefId && !mpPrefId.startsWith('demo-')) {
+            try {
+                const [settings] = await conn.execute('SELECT mp_access_token FROM store_settings WHERE user_id = ?', [userId]) as any[];
+                if (settings?.length && settings[0].mp_access_token) {
+                    const userClient = new MercadoPagoConfig({
+                        accessToken: decrypt(settings[0].mp_access_token),
+                        options: { timeout: 5000 }
+                    });
+                    const preference = new Preference(userClient);
+                    await preference.update({
+                        id: mpPrefId,
+                        updatePreferenceRequest: {
+                            expires: true,
+                            expiration_date_to: new Date(Date.now() - 60_000).toISOString()
+                        } as any
+                    });
+                }
+            } catch (mpErr: any) {
+                console.warn(`[Standalone Link] Não foi possível expirar preferência ${mpPrefId} no MP:`, mpErr?.message || mpErr);
+            }
+        }
+
+        const [delRes]: any = await conn.execute(
+            "DELETE FROM standalone_payment_links WHERE id = ? AND user_id = ? AND status != 'paid'",
             [linkId, userId]
         );
+        if (!delRes?.affectedRows) {
+            await conn.rollback();
+            transactionActive = false;
+            return res.status(409).json({ error: 'Não foi possível excluir: o link pode já ter sido pago.' });
+        }
 
+        await conn.commit();
+        transactionActive = false;
         res.json({ success: true });
     } catch (error: any) {
+        if (transactionActive) { transactionActive = false; await conn.rollback(); }
         console.error('Erro ao excluir link avulso:', error);
         res.status(500).json({ error: 'Erro ao excluir link de pagamento' });
+    } finally {
+        try {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        } finally {
+            conn.release();
+        }
     }
 };
 
