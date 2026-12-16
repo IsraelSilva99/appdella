@@ -351,8 +351,34 @@ export const deleteRecipe = async (req: AuthRequest, res: Response): Promise<voi
 
         const [orderItems]: any = await conn.execute('SELECT id FROM order_items WHERE recipe_id = ?', [recipeId]);
         if (orderItems.length > 0) {
+            res.status(409).json({ error: 'Não é possível excluir esta receita pois ela está vinculada a encomendas registradas.' });
+            return;
+        }
 
-            res.status(400).json({ error: 'Não é possível excluir pois ela está vinculada a encomendas' });
+        const [onlineItems]: any = await conn.execute('SELECT id FROM online_order_items WHERE recipe_id = ?', [recipeId]);
+        if (onlineItems.length > 0) {
+            res.status(409).json({ error: 'Não é possível excluir esta receita pois ela está vinculada a pedidos online registrados.' });
+            return;
+        }
+
+        const [batches]: any = await conn.execute('SELECT id FROM production_batches WHERE recipe_id = ? AND user_id = ?', [recipeId, req.user.id]);
+        if (batches.length > 0) {
+            const batchIds = batches.slice(0, 3).map((b: any) => `#${b.id}`).join(', ');
+            res.status(409).json({
+                error: `Não é possível excluir esta receita pois ela está vinculada a ${batches.length} lote(s) de produção (${batchIds}).`
+            });
+            return;
+        }
+
+        const [menuRefs]: any = await conn.execute(
+            'SELECT DISTINCT m.title FROM menu_items mi JOIN menu_sections ms ON ms.id = mi.section_id JOIN menus m ON m.id = ms.menu_id WHERE mi.recipe_id = ? AND m.user_id = ?',
+            [recipeId, req.user.id]
+        );
+        if (menuRefs.length > 0) {
+            const titles = menuRefs.map((m: any) => `"${m.title}"`).join(', ');
+            res.status(409).json({
+                error: `Não é possível excluir esta receita pois ela aparece no(s) cardápio(s): ${titles}. Remova o item em "Meu Cardápio" antes de excluir.`
+            });
             return;
         }
 
@@ -364,8 +390,12 @@ export const deleteRecipe = async (req: AuthRequest, res: Response): Promise<voi
         transactionActive = false;
 
         res.json({ success: true });
-    } catch (err) {
+    } catch (err: any) {
         if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        if (err?.code === 'ER_ROW_IS_REFERENCED_2') {
+            res.status(409).json({ error: 'Não é possível excluir esta receita pois ela possui vínculos ativos (lotes, encomendas ou cardápio).' });
+            return;
+        }
         res.status(500).json({ error: 'Erro ao excluir receita' });
     } finally {
         try {
