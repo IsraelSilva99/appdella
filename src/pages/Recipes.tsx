@@ -899,6 +899,7 @@ export default function Recipes() {
                               onChange={(e) => setFormData({ ...formData, overhead_percentage: e.target.value })}
                               className="w-full px-3 py-2 rounded-md border border-[var(--ad-border)] focus:border-[var(--ad-primary)] outline-none text-sm tabular-nums"
                             />
+                            <p className="text-[11px] text-[var(--ad-text-muted)] mt-1">Ex.: gás, luz e embalagem (10% a 20%)</p>
                           </div>
                           <div>
                             <label className="block text-xs font-medium text-[var(--ad-text-secondary)] mb-1">Taxas Venda (%)</label>
@@ -908,6 +909,7 @@ export default function Recipes() {
                               onChange={(e) => setFormData({ ...formData, tax_percentage: e.target.value })}
                               className="w-full px-3 py-2 rounded-md border border-[var(--ad-border)] focus:border-[var(--ad-primary)] outline-none text-sm tabular-nums"
                             />
+                            <p className="text-[11px] text-[var(--ad-text-muted)] mt-1">Ex.: taxa da maquininha, Pix ou iFood (3% a 12%)</p>
                           </div>
                         </div>
 
@@ -918,7 +920,7 @@ export default function Recipes() {
                       </div>
 
                       <div className="bg-green-50 p-4 rounded-md border border-green-200">
-                        <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center justify-between mb-1.5">
                           <label className="text-xs font-bold text-green-800 uppercase">Margem de Lucro (%)</label>
                           <input
                             type="number" min="0" max="99" step="0.1"
@@ -927,6 +929,9 @@ export default function Recipes() {
                             className="w-20 px-2 py-1.5 rounded border border-green-300 outline-none text-center font-bold text-sm tabular-nums text-green-900 bg-white"
                           />
                         </div>
+                        <p className="text-[11px] text-green-800/90 mb-3">
+                          Ex.: com 60% de margem, de cada R$ 10 vendidos sobram R$ 6 antes das contas fixas.
+                        </p>
                         <div className="flex justify-between items-end border-t border-green-200/50 pt-2">
                           <div>
                             <p className="text-[10px] text-green-700 uppercase font-semibold">Preço Venda Sugerido</p>

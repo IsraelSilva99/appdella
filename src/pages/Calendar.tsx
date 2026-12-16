@@ -800,7 +800,7 @@ export default function Calendar() {
                         {order.down_payment_amount > 0 && order.payment_status !== 'paid' && (
                           <div className="mt-2 flex justify-between items-center bg-[var(--ad-surface)] px-2 py-1.5 rounded border border-[var(--ad-border-subtle)]">
                             <span className="text-[9px] text-[var(--ad-text-secondary)] font-medium">
-                              {order.payment_status === 'partial' ? 'Falta:' : 'Sinal:'}
+                              {order.payment_status === 'partial' ? 'Falta (saldo):' : 'Sinal (entrada):'}
                             </span>
                             <span className="text-[10px] font-semibold text-[var(--ad-text)] tabular-nums">
                               {formatCurrency(order.payment_status === 'partial'
@@ -1154,7 +1154,7 @@ export default function Calendar() {
                     <div className="bg-[var(--ad-surface-alt)] p-3 rounded-md border border-[var(--ad-border-subtle)]">
                       <label className="flex items-center gap-2 cursor-pointer mb-2">
                         <input type="checkbox" checked={orderForm.use_down_payment} onChange={(e) => setOrderForm({ ...orderForm, use_down_payment: e.target.checked })} className="w-3.5 h-3.5 rounded text-amber-500" />
-                        <span className="text-[11px] font-medium text-[var(--ad-text)]">Solicitar Sinal (Adiantamento)</span>
+                        <span className="text-[11px] font-medium text-[var(--ad-text)]">Solicitar Sinal (entrada)</span>
                       </label>
                       {orderForm.use_down_payment && (
                         <div className="flex gap-2 mt-2 pt-2 border-t border-[var(--ad-border)]">

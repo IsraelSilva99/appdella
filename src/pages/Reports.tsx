@@ -833,7 +833,7 @@ export default function Reports() {
             <h3 className="font-semibold text-base text-[var(--ad-text)]">Custos</h3>
           </div>
           <p className="text-[var(--ad-text-secondary)] text-xs font-medium mb-4">
-            Análise completa de custos e preços sugeridos de todas as receitas
+            Análise completa do custo dos ingredientes vendidos (CMV), valor médio por encomenda (Ticket Médio) e preços sugeridos de todas as receitas.
           </p>
           <div className="bg-emerald-50 p-2.5 rounded-md border border-emerald-100 mb-4 text-xs">
             <p className="text-emerald-900 font-medium">

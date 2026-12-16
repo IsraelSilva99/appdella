@@ -280,14 +280,15 @@ export default function Financial() {
           <>
             <button
               onClick={() => setHideValues(!hideValues)}
+              title={hideValues ? 'Modo privacidade ativo — clique para mostrar os valores em R$' : 'Ativar modo privacidade para esconder valores na tela'}
               className="flex items-center justify-center gap-2 px-4 py-2.5 border border-[var(--ad-border)] rounded-xl bg-[var(--ad-surface)] hover:bg-[var(--ad-surface-alt)] text-[var(--ad-text-secondary)] font-semibold transition-all min-h-[42px] text-xs sm:text-sm shadow-xs"
             >
               {hideValues ? (
-                <AnimatedLucideIcon icon={EyeOff} animation="wiggle" size={16} />
+                <AnimatedLucideIcon icon={EyeOff} animation="wiggle" size={16} className="text-rose-500" />
               ) : (
                 <AnimatedLucideIcon icon={Eye} animation="pulse" size={16} className="text-blue-500" />
               )}
-              <span>{hideValues ? 'Mostrar Valores' : 'Ocultar Valores'}</span>
+              <span>{hideValues ? 'Mostrar Valores (privacidade)' : 'Ocultar Valores'}</span>
             </button>
             <div className="flex items-center gap-2 px-3.5 py-2.5 bg-[var(--ad-surface)] border border-[var(--ad-border)] rounded-xl min-h-[42px] shadow-xs">
               <AnimatedLucideIcon icon={Calendar} animation="wiggle" size={16} className="text-[var(--ad-text-muted)]" />
@@ -336,6 +337,16 @@ export default function Financial() {
             </span>
           </div>
         </div>
+        {hideValues && (
+          <p className="mt-3 text-xs text-[var(--ad-text-secondary)] bg-[var(--ad-surface-alt)] border border-[var(--ad-border-subtle)] rounded-lg px-3 py-2">
+            Modo privacidade ativado: os valores aparecem como <strong>***</strong> para proteger sua tela. Clique em <strong>Mostrar Valores</strong> acima para revelar.
+          </p>
+        )}
+        {summary.receitas > 0 && (summary.despesas === 0 || filteredTransactions.some(t => t.description?.startsWith('Sinal Encomenda'))) && (
+          <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            <strong>Margem parcial do mês:</strong> se você ainda só recebeu o sinal (entrada), ainda faltam o saldo das encomendas e os custos de produção.
+          </p>
+        )}
       </div>
 
       {/* Lista de Transações */}
