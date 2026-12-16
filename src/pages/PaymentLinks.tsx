@@ -26,6 +26,8 @@ export default function PaymentLinks() {
   const [links, setLinks] = useState<PaymentLink[]>([]);
   const [loadingLinks, setLoadingLinks] = useState(true);
   const [isPolling, setIsPolling] = useState(false);
+  const [linkToDelete, setLinkToDelete] = useState<PaymentLink | null>(null);
+  const [deletingLink, setDeletingLink] = useState(false);
 
   const fetchLinks = async (silent = false) => {
     try {
@@ -123,15 +125,20 @@ export default function PaymentLinks() {
   };
 
   const handleDeleteLink = async (link: PaymentLink) => {
+    if (deletingLink) return;
+    setDeletingLink(true);
     try {
       const token = localStorage.getItem('token');
       await axios.delete(`/api/payments/standalone-link/${link.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setLinks(prev => prev.filter(l => l.id !== link.id));
-      toast.success('Link removido com sucesso.');
+      setLinkToDelete(null);
+      toast.success('Link desativado e removido com sucesso.');
     } catch (err) {
       toast.error(getApiError(err, 'Erro ao remover link.'));
+    } finally {
+      setDeletingLink(false);
     }
   };
 
@@ -150,7 +157,7 @@ export default function PaymentLinks() {
 
       <div className="bg-blue-50/70 border border-blue-100 rounded-lg px-4 py-3 text-xs text-blue-800 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span><strong>Taxas e repasse:</strong> seguem diretamente as condições configuradas na sua conta do Mercado Pago (Pix geralmente na hora; cartão conforme seu plano de recebimento).</span>
-        <span><strong>Validade:</strong> o link permanece ativo até ser pago ou removido da lista.</span>
+        <span><strong>Desativação:</strong> ao remover um link pendente, ele é expirado no Mercado Pago para impedir novos pagamentos.</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -385,7 +392,7 @@ export default function PaymentLinks() {
                         )}
                         {link.status !== 'paid' && (
                           <button
-                            onClick={() => handleDeleteLink(link)}
+                            onClick={() => setLinkToDelete(link)}
                             className="p-2.5 bg-[var(--ad-surface)] border border-[var(--ad-border)] hover:border-red-200 hover:bg-red-50 text-[var(--ad-text-secondary)] hover:text-red-600 rounded-md transition-all shadow-sm active:scale-95 flex items-center justify-center"
                             title="Remover link pendente"
                           >
@@ -402,6 +409,45 @@ export default function PaymentLinks() {
         </div>
         
       </div>
+
+      {/* Modal de confirmação de remoção de link */}
+      <AnimatePresence>
+        {linkToDelete && (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4" onClick={() => !deletingLink && setLinkToDelete(null)}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={e => e.stopPropagation()}
+              className="bg-[var(--ad-surface)] rounded-xl shadow-xl max-w-sm w-full p-6 text-center"
+            >
+              <WarningCircle size={32} className="text-red-500 mx-auto mb-3" />
+              <h3 className="text-base font-semibold text-[var(--ad-text)]">Desativar e remover link?</h3>
+              <p className="text-sm text-[var(--ad-text-secondary)] mt-1 mb-6">
+                O link <strong>"{linkToDelete.description}"</strong> (R$ {Number(linkToDelete.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) será expirado no Mercado Pago e removido da lista.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  disabled={deletingLink}
+                  onClick={() => setLinkToDelete(null)}
+                  className="flex-1 py-2 rounded-md border border-[var(--ad-border)] text-xs font-medium text-[var(--ad-text-secondary)] hover:bg-[var(--ad-surface-alt)] disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingLink}
+                  onClick={() => handleDeleteLink(linkToDelete)}
+                  className="flex-1 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {deletingLink ? 'Removendo...' : 'Sim, Remover'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -440,19 +440,30 @@ let transactionActive = false;
                         }
                     } else if (extRef.type === 'standalone_payment') {
                         // --- PAGAMENTO AVULSO ---
-                        const [updResult]: any = await conn.query(
-                            "UPDATE standalone_payment_links SET status = 'paid', paid_at = NOW() WHERE mp_preference_id = ? AND user_id = ?",
+                        const paidAmount = Number(sale_value) || 0;
+                        const [linkRows]: any = await conn.query(
+                            'SELECT id, amount, status FROM standalone_payment_links WHERE mp_preference_id = ? AND user_id = ? FOR UPDATE',
                             [extRef.uuid, extRef.user_id]
                         );
-                        if (!updResult?.affectedRows) {
+                        if (linkRows?.length) {
+                            const expectedAmount = Number(linkRows[0].amount) || 0;
+                            if (Math.abs(paidAmount - expectedAmount) > 0.01) {
+                                console.error(`[⚠️ Avulso] Divergência de valor no link ${extRef.uuid}: pago=${paidAmount}, esperado=${expectedAmount}. Ignorando atualização automática.`);
+                            } else {
+                                await conn.query(
+                                    "UPDATE standalone_payment_links SET status = 'paid', paid_at = NOW() WHERE id = ? AND user_id = ?",
+                                    [linkRows[0].id, extRef.user_id]
+                                );
+                                console.log(`[✅ Avulso] Pagamento do link ${extRef.uuid} confirmado (R$ ${paidAmount.toFixed(2)}).`);
+                            }
+                        } else if (paidAmount > 0) {
                             // Link foi removido antes da confirmação do MP: registra mesmo assim para não perder entrada real de dinheiro
-                            const paidAmount = Number(sale_value) || 0;
                             await conn.query(
                                 "INSERT INTO standalone_payment_links (user_id, mp_preference_id, init_point, description, amount, status, paid_at) VALUES (?, ?, '', ?, ?, 'paid', NOW())",
                                 [extRef.user_id, extRef.uuid || String(paymentId), 'Cobrança Avulsa (link removido)', paidAmount]
                             );
+                            console.log(`[✅ Avulso] Pagamento de link removido ${extRef.uuid} registrado (R$ ${paidAmount.toFixed(2)}).`);
                         }
-                        console.log(`[✅ Avulso] Pagamento do link ${extRef.uuid} efetuado.`);
                     } else {
                         // --- PLANO PRO / ASSINATURAS ---
                         const affiliate_code = extRef.affiliate_code || null;
@@ -760,24 +771,34 @@ export const deleteStandaloneLink = async (req: Request, res: Response) => {
         } catch { /* URL inválida ou vazia */ }
 
         if (mpPrefId && !mpPrefId.startsWith('demo-')) {
+            const [settings] = await conn.execute('SELECT mp_access_token FROM store_settings WHERE user_id = ?', [userId]) as any[];
+            if (!settings?.length || !settings[0].mp_access_token) {
+                await conn.rollback();
+                transactionActive = false;
+                return res.status(502).json({
+                    error: 'Não foi possível desativar este link no Mercado Pago porque sua chave de API não está configurada. Configure a chave ou desative o link direto no Mercado Pago.'
+                });
+            }
             try {
-                const [settings] = await conn.execute('SELECT mp_access_token FROM store_settings WHERE user_id = ?', [userId]) as any[];
-                if (settings?.length && settings[0].mp_access_token) {
-                    const userClient = new MercadoPagoConfig({
-                        accessToken: decrypt(settings[0].mp_access_token),
-                        options: { timeout: 5000 }
-                    });
-                    const preference = new Preference(userClient);
-                    await preference.update({
-                        id: mpPrefId,
-                        updatePreferenceRequest: {
-                            expires: true,
-                            expiration_date_to: new Date(Date.now() - 60_000).toISOString()
-                        } as any
-                    });
-                }
+                const userClient = new MercadoPagoConfig({
+                    accessToken: decrypt(settings[0].mp_access_token),
+                    options: { timeout: 5000 }
+                });
+                const preference = new Preference(userClient);
+                await preference.update({
+                    id: mpPrefId,
+                    updatePreferenceRequest: {
+                        expires: true,
+                        expiration_date_to: new Date(Date.now() - 60_000).toISOString()
+                    } as any
+                });
             } catch (mpErr: any) {
-                console.warn(`[Standalone Link] Não foi possível expirar preferência ${mpPrefId} no MP:`, mpErr?.message || mpErr);
+                console.error(`[Standalone Link] Falha ao expirar preferência ${mpPrefId} no MP:`, mpErr?.message || mpErr);
+                await conn.rollback();
+                transactionActive = false;
+                return res.status(502).json({
+                    error: 'Não foi possível desativar o link no Mercado Pago. O link foi mantido na lista para evitar pagamentos sem registro; tente novamente ou desative-o no painel do Mercado Pago.'
+                });
             }
         }
 
