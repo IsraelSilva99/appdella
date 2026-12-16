@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
+import { DEFAULT_MENU_ORDER, resolveSavedMenuOrder } from '../shared/menuConfig';
 import { Gear, Robot, Robot as Bot, CreditCard, Lightning, Lightning as Zap, Sparkle, Sparkle as Sparkles, Lock, Bell, ChatTeardropText, ChatTeardropText as MessageSquare, RocketLaunch, RocketLaunch as Rocket, DeviceMobile, DeviceMobile as Smartphone, X, FloppyDisk, FloppyDisk as Save, WarningCircle, WarningCircle as AlertCircle, DownloadSimple, UploadSimple, Trash, Warning, Warning as AlertTriangle, ShieldWarning, ShieldWarning as ShieldAlert, SquaresFour, SquaresFour as LayoutDashboard, ArrowUp, ArrowDown, DotsSixVertical, DotsSixVertical as GripVertical } from '@phosphor-icons/react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import clsx from 'clsx';
@@ -206,33 +207,8 @@ export default function Settings() {
     }
   };
 
-  const DEFAULT_MENU_ORDER = [
-    'Início',
-    'Agenda',
-    'Pedidos Online',
-    'Preparação & Produção',
-    'Precificação',
-    'Minha Vitrine & Vendas',
-    'Fechamento de Caixa',
-    'Apoio & Configurações',
-    'Comunidade',
-    'Meu Perfil'
-  ];
-
   const handleOpenMenuOrder = () => {
-    const saved = localStorage.getItem(`appdella_menu_order_${user?.id}`);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        // Garantir que todos os itens existam
-        const merged = [...new Set([...parsed, ...DEFAULT_MENU_ORDER])].filter(item => DEFAULT_MENU_ORDER.includes(item));
-        setMenuOrder(merged);
-      } catch {
-        setMenuOrder(DEFAULT_MENU_ORDER);
-      }
-    } else {
-      setMenuOrder(DEFAULT_MENU_ORDER);
-    }
+    setMenuOrder(resolveSavedMenuOrder(user?.id));
     setIsMenuOrderModalOpen(true);
   };
 
