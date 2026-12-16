@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { CalendarBlank, Plus, Phone, MapPin, Clock, CheckCircle, XCircle, WarningCircle, CaretLeft, CaretRight, User, Package, CurrencyDollar, FileText, Trash, CreditCard, Copy, ArrowSquareOut, WhatsappLogo, Printer, Download } from '@phosphor-icons/react';
 import { format, isSameDay, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isToday, isSameMonth, isBefore, startOfDay } from 'date-fns';
@@ -62,6 +62,9 @@ export default function Calendar() {
   const [completionPaymentAction, setCompletionPaymentAction] = useState<'full' | 'balance' | 'none'>('none');
   const [confirmRefund, setConfirmRefund] = useState<Order | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
+  const payingOrderRef = useRef<Set<number>>(new Set());
+  const submittingActionRef = useRef(false);
   const [confirmCancel, setConfirmCancel] = useState<{ id: number; name: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
 
@@ -175,11 +178,12 @@ export default function Calendar() {
   };
 
   const updateOrderStatus = async (id: number, status: string, payment_action?: 'full' | 'balance' | 'none') => {
-    if (submittingAction) return;
+    if (submittingActionRef.current) return;
+    submittingActionRef.current = true;
     setSubmittingAction(true);
     try {
       await axios.put(`/api/orders/${id}/status`, status === 'completed' ? { status, payment_action: payment_action || 'none' } : { status });
-      fetchData(currentMonth);
+      await fetchData(currentMonth);
       setConfirmComplete(null);
       setConfirmCancel(null);
 
@@ -192,32 +196,43 @@ export default function Calendar() {
       console.error(error);
       toast.error(error?.response?.data?.error || 'Erro ao atualizar pedido');
     } finally {
+      submittingActionRef.current = false;
       setSubmittingAction(false);
     }
   };
 
   const handleRefundOrder = async (order: Order) => {
-    if (submittingAction) return;
+    if (submittingActionRef.current) return;
+    submittingActionRef.current = true;
     setSubmittingAction(true);
     try {
       await axios.post(`/api/orders/${order.id}/refund`);
-      toast.success('Encomenda estornada! Lançamentos financeiros e estoque revertidos.');
+      toast.success('Encomenda estornada com sucesso! Lançamentos financeiros e estoque revertidos.');
       setConfirmRefund(null);
-      fetchData(currentMonth);
+      await fetchData(currentMonth);
     } catch (error: any) {
       console.error(error);
       toast.error(error?.response?.data?.error || 'Erro ao estornar encomenda');
     } finally {
+      submittingActionRef.current = false;
       setSubmittingAction(false);
     }
   };
 
   const markOrderPaid = async (id: number, targetStatus: 'partial' | 'paid' = 'paid') => {
+    if (payingOrderRef.current.has(id)) return;
+    payingOrderRef.current.add(id);
+    setPayingOrderId(id);
     try {
       await axios.put(`/api/orders/${id}/status`, { payment_status: targetStatus });
       toast.success(targetStatus === 'partial' ? 'Sinal registrado com sucesso.' : 'Pagamento registrado com sucesso.');
-      fetchData(currentMonth);
-    } catch { toast.error('Erro ao registrar pagamento.'); }
+      await fetchData(currentMonth);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.error || 'Erro ao registrar pagamento.');
+    } finally {
+      payingOrderRef.current.delete(id);
+      setPayingOrderId(null);
+    }
   };
 
   const handleDeleteOrder = async (id: number) => {
@@ -781,27 +796,43 @@ export default function Calendar() {
 
                       <div className="flex flex-col w-full gap-1.5">
                         {['pending', 'partial'].includes(order.payment_status) && order.status !== 'cancelled' && order.status !== 'orcamento' && (
-                          order.payment_status === 'pending' && Number(order.down_payment_amount) > 0 ? (
+                          Number(order.down_payment_amount) > 0 ? (
                             <div className="flex w-full gap-1.5">
+                              {order.payment_status === 'pending' ? (
+                                <button
+                                  type="button"
+                                  disabled={payingOrderId === order.id}
+                                  onClick={() => markOrderPaid(order.id, 'partial')}
+                                  className="flex-1 py-1.5 rounded border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  {payingOrderId === order.id ? 'Salvando...' : 'Marcar Sinal Pago'}
+                                </button>
+                              ) : (
+                                <span className="flex-1 py-1.5 rounded border border-emerald-200 bg-emerald-50/60 text-emerald-700 text-[10px] font-semibold text-center select-none cursor-default">
+                                  Sinal Pago ✓
+                                </span>
+                              )}
                               <button
-                                onClick={() => markOrderPaid(order.id, 'partial')}
-                                className="flex-1 py-1.5 rounded border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold transition-colors"
-                              >
-                                Marcar Sinal Pago
-                              </button>
-                              <button
+                                type="button"
+                                disabled={payingOrderId === order.id}
                                 onClick={() => markOrderPaid(order.id, 'paid')}
-                                className="flex-1 py-1.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold transition-colors"
+                                className="flex-1 py-1.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                               >
-                                Marcar Total Pago
+                                {payingOrderId === order.id
+                                  ? 'Salvando...'
+                                  : order.payment_status === 'partial'
+                                    ? 'Marcar Saldo Pago'
+                                    : 'Marcar Total Pago'}
                               </button>
                             </div>
                           ) : (
                             <button
+                              type="button"
+                              disabled={payingOrderId === order.id}
                               onClick={() => markOrderPaid(order.id, 'paid')}
-                              className="py-1.5 rounded border text-xs font-medium hover:bg-[var(--ad-surface)] transition-colors"
+                              className="py-1.5 rounded border text-xs font-medium hover:bg-[var(--ad-surface)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              {order.payment_status === 'partial' ? 'Marcar Saldo Pago' : 'Marcar como Pago'}
+                              {payingOrderId === order.id ? 'Salvando...' : 'Marcar como Pago'}
                             </button>
                           )
                         )}
