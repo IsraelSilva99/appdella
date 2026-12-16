@@ -277,7 +277,10 @@ export default function Production() {
             await axios.delete(`/api/production/batches/${deleteId}`, { headers: headers() });
             toast.success('Lote excluído!');
             fetchAll();
-        } catch { toast.error('Erro ao excluir'); }
+            refreshUsage();
+        } catch (err: any) {
+            toast.error(getApiError(err, 'Erro ao excluir lote.'));
+        }
         finally { setDeleteId(null); }
     };
 
@@ -477,8 +480,19 @@ export default function Production() {
                                         )}
                                     </div>
                                     <div className="flex gap-1 justify-end">
-                                        <button onClick={() => openEdit(batch)} className="p-1.5 hover:bg-[var(--ad-surface-alt)] rounded text-[var(--ad-text-secondary)] transition-colors" title="Editar"><PencilSimple size={14} /></button>
-                                        <button onClick={() => setDeleteId(batch.id)} className="p-1.5 hover:bg-red-50 rounded text-red-500 transition-colors" title="Excluir"><Trash size={14} /></button>
+                                        {batch.status === 'concluido' ? (
+                                            <span
+                                                className="text-[10px] font-medium text-[var(--ad-text-muted)] px-2 py-1 rounded bg-[var(--ad-surface-alt)] border border-[var(--ad-border-subtle)]"
+                                                title="Lotes concluídos não podem ser editados ou excluídos para preservar estoque e custos. Ajuste o estoque manualmente ou estorne a encomenda vinculada."
+                                            >
+                                                Bloqueado
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <button onClick={() => openEdit(batch)} className="p-1.5 hover:bg-[var(--ad-surface-alt)] rounded text-[var(--ad-text-secondary)] transition-colors" title="Editar"><PencilSimple size={14} /></button>
+                                                <button onClick={() => setDeleteId(batch.id)} className="p-1.5 hover:bg-red-50 rounded text-red-500 transition-colors" title="Excluir"><Trash size={14} /></button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </motion.div>
@@ -574,13 +588,21 @@ export default function Production() {
                                             label="Status"
                                             value={form.status}
                                             onChange={value => setForm(f => ({ ...f, status: value as Status }))}
-                                            options={[
+                                            options={editingBatch ? [
                                                 { value: 'planejado', label: 'Planejado' },
                                                 { value: 'em_producao', label: 'Em Produção' },
                                                 { value: 'concluido', label: 'Concluído' },
                                                 { value: 'cancelado', label: 'Cancelado' }
+                                            ] : [
+                                                { value: 'planejado', label: 'Planejado' },
+                                                { value: 'em_producao', label: 'Em Produção' }
                                             ]}
                                         />
+                                        {!editingBatch && (
+                                            <p className="text-[11px] text-[var(--ad-text-muted)] mt-1">
+                                                Para baixar o estoque, crie o lote e clique em <strong>Concluir</strong> na lista.
+                                            </p>
+                                        )}
                                     </div>
 
                                     {orders.length > 0 && (
