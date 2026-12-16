@@ -39,8 +39,9 @@ export const createIngredient = async (req: AuthRequest, res: Response): Promise
             const countRows = await query('SELECT COUNT(*) as count FROM ingredients WHERE user_id = ?', [req.user.id]) as any[];
             if (countRows[0].count >= FREE_LIMITS.ingredients) {
                 res.status(403).json({
+                    code: 'PLAN_LIMIT_REACHED',
                     error: 'Limite atingido',
-                    details: 'Você atingiu o limite de 5 ingredientes do plano gratuito. Faça o upgrade para o Plano Pro para cadastros ilimitados!'
+                    details: `Você atingiu o limite de ${FREE_LIMITS.ingredients} ingredientes do plano gratuito. Faça o upgrade para o Plano Pro para cadastros ilimitados!`
                 });
                 return;
             }

@@ -9,9 +9,9 @@ import PageHeader from '../components/ui/PageHeader';
 interface Client {
   id: number;
   name: string;
-  phone: string;
-  email: string;
-  address: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
   order_count?: number;
   total_spent?: number;
   last_order_date?: string;
@@ -145,10 +145,11 @@ export default function Clients() {
     }
   };
 
+  const normalizedSearch = searchTerm.toLowerCase();
   const filteredClients = clients.filter(client =>
-    client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    client.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    client.phone.includes(searchTerm)
+    (client.name ?? '').toLowerCase().includes(normalizedSearch) ||
+    (client.email ?? '').toLowerCase().includes(normalizedSearch) ||
+    (client.phone ?? '').includes(searchTerm)
   );
 
   if (loading) return <LoadingSpinner message="Carregando clientes..." />;

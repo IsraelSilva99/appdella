@@ -21,6 +21,8 @@ import PageHeader from '../components/ui/PageHeader';
 import { useToast } from '../context/ToastContext';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import { formatCurrency } from '../utils/format';
+import { getApiError, isProPlanError } from '../utils/apiError';
+import { usePlanUsage } from '../hooks/usePlanUsage';
 
 interface Category {
   id: number;
@@ -47,6 +49,8 @@ export default function Ingredients() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  const [proModalMessage, setProModalMessage] = useState<string | undefined>(undefined);
+  const { isPro, usage, limits, loaded: usageLoaded, refreshUsage } = usePlanUsage();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'ingredient' | 'packaging' | 'decoration'>('ingredient');
@@ -158,23 +162,18 @@ export default function Ingredients() {
         setIsModalOpen(false);
         resetForm();
         fetchIngredients();
+        refreshUsage();
         toast.success('Ingrediente salvo com sucesso!');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (error: any) {
       console.error('Erro ao salvar:', error);
-      if (error.response?.status === 403) {
+      const msg = getApiError(error, 'Erro ao salvar ingrediente');
+      if (isProPlanError(error)) {
+        setProModalMessage(msg);
         setIsProModalOpen(true);
-        setIsModalOpen(false);
       } else {
-        if (error.response?.data?.details) {
-          const details = typeof error.response.data.details === 'string'
-            ? error.response.data.details
-            : error.response.data.details.map((d: any) => d.message).join(', ');
-          toast.error('Erro: ' + details);
-        } else {
-          toast.error(error.response?.data?.error || 'Erro ao salvar ingrediente');
-        }
+        toast.error(msg);
       }
     }
   };
@@ -276,10 +275,18 @@ export default function Ingredients() {
     <div className="space-y-6">
       <PageHeader
         title="Meus Itens"
-        subtitle="Gerencie produtos e embalagens"
+        subtitle={usageLoaded && !isPro ? `Gerencie produtos e embalagens · Plano Grátis (${usage.ingredients}/${limits.ingredients})` : "Gerencie produtos e embalagens"}
         action={{
           label: "Novo Item",
-          onClick: () => { resetForm(); setIsModalOpen(true); },
+          onClick: () => {
+            if (usageLoaded && !isPro && usage.ingredients >= limits.ingredients) {
+              setProModalMessage(`Você atingiu o limite de ${limits.ingredients} insumos do plano gratuito (${usage.ingredients}/${limits.ingredients}). Faça o upgrade para o Plano Pro para cadastros ilimitados!`);
+              setIsProModalOpen(true);
+              return;
+            }
+            resetForm();
+            setIsModalOpen(true);
+          },
           icon: Plus
         }}
       />
@@ -834,6 +841,7 @@ export default function Ingredients() {
       <ProUpgradeModal
         isOpen={isProModalOpen}
         onClose={() => setIsProModalOpen(false)}
+        message={proModalMessage}
       />
     </div>
   );

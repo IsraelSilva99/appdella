@@ -37,6 +37,7 @@ const requirePro = async (req: AuthRequest, res: Response, next: () => void): Pr
         const sub = getSubscriptionState(user);
         if (!sub.isActive) {
             res.status(403).json({
+                code: 'PRO_REQUIRED',
                 error: 'Recurso exclusivo Pro',
                 message: 'O Chef IA é exclusivo para assinantes Pro. Faça o upgrade no seu perfil!'
             });

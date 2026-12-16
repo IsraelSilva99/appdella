@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../context/ToastContext';
 import ImageUploader from '../components/ImageUploader';
 import PageHeader from '../components/ui/PageHeader';
+import ProUpgradeModal from '../components/ProUpgradeModal';
+import { getApiError, isProPlanError } from '../utils/apiError';
 
 interface Recipe {
   id: number;
@@ -69,6 +71,8 @@ export default function MenuBuilder() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isPro, setIsPro] = useState<boolean>(true);
+  const [proModal, setProModal] = useState<{ open: boolean; message?: string }>({ open: false });
   const [userSlug, setUserSlug] = useState<string>('');
   const [showSuccess, setShowSuccess] = useState(false);
   const [editingSlug, setEditingSlug] = useState(false);
@@ -140,14 +144,32 @@ export default function MenuBuilder() {
   useEffect(() => {
     const init = async () => {
       try {
-        const [recipesRes, menuRes, userRes] = await Promise.all([
+        const [recipesRes, menuRes, userRes, statusRes] = await Promise.all([
           axios.get('/api/recipes'),
           axios.get('/api/menus'),
-          axios.get('/api/auth/me')
+          axios.get('/api/auth/me'),
+          axios.get('/api/users/status').catch(() => ({ data: { is_pro: true } }))
         ]);
         setRecipes(recipesRes.data);
+        setIsPro(!!statusRes.data?.is_pro);
         const menuList = Array.isArray(menuRes.data) ? menuRes.data.map(sanitizeMenu) : [];
-        syncMenuState(menuList[0]?.id || null, menuList);
+        if (menuList.length === 0) {
+          try {
+            const draft = localStorage.getItem('appdella_menu_draft');
+            if (draft) {
+              const parsed = sanitizeMenu(JSON.parse(draft));
+              setMenus([]);
+              setSelectedMenuId(null);
+              setMenu(parsed);
+            } else {
+              syncMenuState(null, menuList);
+            }
+          } catch {
+            syncMenuState(null, menuList);
+          }
+        } else {
+          syncMenuState(menuList[0]?.id || null, menuList);
+        }
         if (userRes.data.slug) {
           setUserSlug(userRes.data.slug);
         }
@@ -160,7 +182,17 @@ export default function MenuBuilder() {
     init();
   }, []);
 
+  useEffect(() => {
+    if (!loading && !menu.id && (menu.sections.length > 0 || menu.title !== 'Novo Cardápio')) {
+      try { localStorage.setItem('appdella_menu_draft', JSON.stringify(menu)); } catch {}
+    }
+  }, [menu, loading]);
+
   const handleSave = async () => {
+    if (!isPro) {
+      setProModal({ open: true, message: 'Publicar o Cardápio Digital é exclusivo do Plano Pro. Seu rascunho fica salvo aqui para quando você ativar o Pro!' });
+      return;
+    }
     setSaving(true);
     try {
       await axios.post('/api/menus', {
@@ -168,6 +200,7 @@ export default function MenuBuilder() {
         id: menu.id || selectedMenuId || undefined,
         is_active: menu.is_active,
       });
+      try { localStorage.removeItem('appdella_menu_draft'); } catch {}
       toast.success('Alterações publicadas!');
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 4000);
@@ -176,8 +209,12 @@ export default function MenuBuilder() {
       // After save, select the newly-created or existing menu by matching id from response
       const savedId = menu.id || selectedMenuId || menuList[0]?.id || null;
       syncMenuState(savedId, menuList);
-    } catch {
-      toast.error('Erro ao publicar');
+    } catch (error) {
+      const msg = getApiError(error, 'Erro ao publicar cardápio');
+      if (isProPlanError(error)) {
+        setProModal({ open: true, message: msg });
+      }
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -1021,6 +1058,12 @@ export default function MenuBuilder() {
           </div>
         )}
       </AnimatePresence>
+
+      <ProUpgradeModal
+        isOpen={proModal.open}
+        onClose={() => setProModal({ open: false })}
+        message={proModal.message}
+      />
     </div>
   );
 }

@@ -104,6 +104,7 @@ export const createRecipe = async (req: AuthRequest, res: Response): Promise<voi
         const countRows = await query('SELECT COUNT(*) as count FROM recipes WHERE user_id = ?', [req.user.id]) as any[];
             if (countRows[0].count >= FREE_LIMITS.recipes) {
                 res.status(403).json({
+                    code: 'PLAN_LIMIT_REACHED',
                     error: 'Limite atingido',
                     details: `Você atingiu o limite de ${FREE_LIMITS.recipes} receitas do plano gratuito. Faça o upgrade para o Plano Pro para receitas ilimitadas!`
                 });

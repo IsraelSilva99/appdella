@@ -3,6 +3,8 @@ import ReactMarkdown from 'react-markdown';
 import { PaperPlaneRight as Send, Robot as Bot, User, SpinnerGap as Loader2, MagicWand as Sparkles } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
+import ProUpgradeModal from '../components/ProUpgradeModal';
+import { getApiError, isProPlanError } from '../utils/apiError';
 
 interface Message {
   id: string;
@@ -20,6 +22,7 @@ export default function AIChef() {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [proModal, setProModal] = useState<{ open: boolean; message?: string }>({ open: false });
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -57,10 +60,14 @@ export default function AIChef() {
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {
       console.error("Erro na IA:", error);
+      const errMsg = getApiError(error, 'Desculpe, tive um problema na cozinha. Pode tentar novamente?');
+      if (isProPlanError(error)) {
+        setProModal({ open: true, message: errMsg });
+      }
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         role: 'model',
-        text: 'Desculpe, tive um problema na cozinha (erro de conexão). Pode tentar novamente?'
+        text: errMsg
       }]);
     } finally {
       setIsLoading(false);
@@ -146,6 +153,12 @@ export default function AIChef() {
           </button>
         </form>
       </div>
+
+      <ProUpgradeModal
+        isOpen={proModal.open}
+        onClose={() => setProModal({ open: false })}
+        message={proModal.message}
+      />
     </div>
   );
 }

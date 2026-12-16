@@ -53,8 +53,9 @@ let transactionActive = false;
             const countRows = await txQuery('SELECT COUNT(*) as count FROM production_batches WHERE user_id = ?', [req.user.id]) as any[];
             if (countRows[0].count >= FREE_LIMITS.production) {
                 res.status(403).json({
+                    code: 'PLAN_LIMIT_REACHED',
                     error: 'Limite atingido',
-                    details: 'Você atingiu o limite de 2 lotes de produção do plano gratuito. Faça o upgrade para o Plano Pro para controle de produção ilimitado!'
+                    details: `Você atingiu o limite de ${FREE_LIMITS.production} lotes de produção do plano gratuito. Faça o upgrade para o Plano Pro para controle de produção ilimitado!`
                 });
                 if (transactionActive) { transactionActive = false; await conn.rollback(); }
                 return;

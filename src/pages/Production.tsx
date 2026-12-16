@@ -9,6 +9,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { formatDate } from '../utils/format';
 import { useToast } from '../context/ToastContext';
 import ProUpgradeModal from '../components/ProUpgradeModal';
+import { getApiError, isProPlanError } from '../utils/apiError';
+import { usePlanUsage } from '../hooks/usePlanUsage';
 import Select from '../components/ui/Select';
 import DatePicker from '../components/ui/DatePicker';
 import PageHeader from '../components/ui/PageHeader';
@@ -85,6 +87,8 @@ export default function Production() {
     const [editingBatch, setEditingBatch] = useState<ProductionBatch | null>(null);
     const [loading, setLoading] = useState(false);
     const [isProModalOpen, setIsProModalOpen] = useState(false);
+    const [proModalMessage, setProModalMessage] = useState<string | undefined>(undefined);
+    const { isPro, usage, limits, loaded: usageLoaded, refreshUsage } = usePlanUsage();
     const [deleteId, setDeleteId] = useState<number | null>(null);
     const [completingBatch, setCompletingBatch] = useState<ProductionBatch | null>(null);
 
@@ -171,7 +175,15 @@ export default function Production() {
         setForm({ recipe_id: '', order_id: '', quantity: '', unit: 'un', production_date: getTodaySaoPaulo(), expiry_date: '', status: 'planejado', notes: '' });
     };
 
-    const openCreate = () => { resetForm(); setShowModal(true); };
+    const openCreate = () => {
+        if (usageLoaded && !isPro && usage.production >= limits.production) {
+            setProModalMessage(`Você atingiu o limite de ${limits.production} lotes de produção do plano gratuito (${usage.production}/${limits.production}). Faça o upgrade para o Plano Pro para produção ilimitada!`);
+            setIsProModalOpen(true);
+            return;
+        }
+        resetForm();
+        setShowModal(true);
+    };
 
     const openEdit = (b: ProductionBatch) => {
         setEditingBatch(b);
@@ -200,11 +212,13 @@ export default function Production() {
                 toast.success('Lote criado!');
             }
             fetchAll();
+            refreshUsage();
             setShowModal(false);
             resetForm();
         } catch (err: any) {
-            if (err.response?.status === 403) { setIsProModalOpen(true); setShowModal(false); }
-            else toast.error(err.response?.data?.details || err.response?.data?.error || 'Erro ao salvar lote');
+            const msg = getApiError(err, 'Erro ao salvar lote');
+            if (isProPlanError(err)) { setProModalMessage(msg); setIsProModalOpen(true); }
+            else toast.error(msg);
         } finally { setLoading(false); }
     };
 
@@ -654,7 +668,7 @@ export default function Production() {
                 )}
             </AnimatePresence>
 
-            <ProUpgradeModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} message="Você atingiu o limite de lotes de produção do plano gratuito. Faça upgrade para criar lotes ilimitados!" />
+            <ProUpgradeModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} message={proModalMessage || "Você atingiu o limite de lotes de produção do plano gratuito. Faça upgrade para criar lotes ilimitados!"} />
         </div>
     );
 }

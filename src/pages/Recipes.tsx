@@ -24,6 +24,8 @@ import { formatCurrency, formatQuantity } from '../utils/format';
 import ProUpgradeModal from '../components/ProUpgradeModal';
 import Select from '../components/ui/Select';
 import PageHeader from '../components/ui/PageHeader';
+import { getApiError, isProPlanError } from '../utils/apiError';
+import { usePlanUsage } from '../hooks/usePlanUsage';
 
 interface Recipe {
   id: number;
@@ -77,6 +79,8 @@ export default function Recipes() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  const [proModalMessage, setProModalMessage] = useState<string | undefined>(undefined);
+  const { isPro, usage, limits, loaded: usageLoaded, refreshUsage } = usePlanUsage();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
 
@@ -375,14 +379,16 @@ export default function Recipes() {
       setIsModalOpen(false);
       resetForm();
       fetchRecipes();
+      refreshUsage();
       toast.success('Receita salva com sucesso!');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error: any) {
-      if (error.response?.status === 403) {
+      const msg = getApiError(error, 'Erro ao salvar receita');
+      if (isProPlanError(error)) {
+        setProModalMessage(msg);
         setIsProModalOpen(true);
-        setIsModalOpen(false);
       }
-      toast.error(error.response?.data?.details || error.response?.data?.error || 'Erro ao salvar receita');
+      toast.error(msg);
     }
   };
 
@@ -461,10 +467,15 @@ export default function Recipes() {
     <div className="space-y-6">
       <PageHeader
         title="Minhas Receitas"
-        subtitle="Fichas técnicas e precificação"
+        subtitle={usageLoaded && !isPro ? `Fichas técnicas e precificação · Plano Grátis (${usage.recipes}/${limits.recipes})` : "Fichas técnicas e precificação"}
         action={{
           label: "Nova Receita",
           onClick: () => {
+            if (usageLoaded && !isPro && usage.recipes >= limits.recipes) {
+              setProModalMessage(`Você atingiu o limite de ${limits.recipes} receitas do plano gratuito (${usage.recipes}/${limits.recipes}). Faça o upgrade para o Plano Pro para receitas ilimitadas!`);
+              setIsProModalOpen(true);
+              return;
+            }
             if (ingredients.length === 0) {
               return toast.warning('Cadastre pelo menos um insumo antes de criar uma receita');
             }
@@ -1054,6 +1065,7 @@ export default function Recipes() {
       <ProUpgradeModal
         isOpen={isProModalOpen}
         onClose={() => setIsProModalOpen(false)}
+        message={proModalMessage}
       />
     </div>
   );
