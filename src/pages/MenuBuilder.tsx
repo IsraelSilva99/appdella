@@ -74,6 +74,7 @@ export default function MenuBuilder() {
   const [saving, setSaving] = useState(false);
   const [isPro, setIsPro] = useState<boolean>(true);
   const [draftUserId, setDraftUserId] = useState<string>('anon');
+  const [savedDraft, setSavedDraft] = useState<Menu | null>(null);
   const [proModal, setProModal] = useState<{ open: boolean; message?: string }>({ open: false });
   const [userSlug, setUserSlug] = useState<string>('');
   const [showSuccess, setShowSuccess] = useState(false);
@@ -158,22 +159,14 @@ export default function MenuBuilder() {
         setDraftUserId(uid);
         const draftKey = `appdella_menu_draft_${uid}`;
         const menuList = Array.isArray(menuRes.data) ? menuRes.data.map(sanitizeMenu) : [];
-        let restoredDraft = false;
+        syncMenuState(menuList[0]?.id || null, menuList);
         try {
-          const draft = localStorage.getItem(draftKey);
-          if (draft) {
-            const parsed = sanitizeMenu(JSON.parse(draft));
-            setMenus(menuList);
-            setSelectedMenuId(null);
-            setIsCreating(true);
-            setMenu(parsed);
-            setExpandedSectionIndex(parsed.sections?.length ? 0 : null);
-            restoredDraft = true;
+          const rawDraft = localStorage.getItem(draftKey);
+          if (rawDraft) {
+            const parsed = sanitizeMenu(JSON.parse(rawDraft));
+            setSavedDraft(parsed);
           }
         } catch { /* ignore invalid draft */ }
-        if (!restoredDraft) {
-          syncMenuState(menuList[0]?.id || null, menuList);
-        }
         if (userRes.data.slug) {
           setUserSlug(userRes.data.slug);
         }
@@ -187,10 +180,37 @@ export default function MenuBuilder() {
   }, []);
 
   useEffect(() => {
-    if (!loading && !menu.id && draftUserId !== 'anon' && (menu.sections.length > 0 || menu.title !== 'Novo Cardápio' || menu.description.trim() !== '')) {
-      try { localStorage.setItem(`appdella_menu_draft_${draftUserId}`, JSON.stringify(menu)); } catch {}
+    if (!loading && isCreating && !menu.id && draftUserId !== 'anon' && (menu.sections.length > 0 || menu.title.trim() !== 'Novo Cardápio' || menu.description.trim() !== '')) {
+      try {
+        localStorage.setItem(`appdella_menu_draft_${draftUserId}`, JSON.stringify(menu));
+        setSavedDraft(menu);
+      } catch {}
     }
-  }, [menu, loading, draftUserId]);
+  }, [menu, loading, isCreating, draftUserId]);
+
+  const resumeDraft = () => {
+    if (!savedDraft) return;
+    setMenu(savedDraft);
+    setSelectedMenuId(null);
+    setIsCreating(true);
+    setShowAdvancedMenuFields(false);
+    setExpandedSectionIndex(savedDraft.sections?.length ? 0 : null);
+    setActiveStep(2);
+  };
+
+  const discardDraft = () => {
+    try {
+      if (draftUserId !== 'anon') {
+        localStorage.removeItem(`appdella_menu_draft_${draftUserId}`);
+      }
+    } catch {}
+    setSavedDraft(null);
+    if (isCreating) {
+      syncMenuState(menus[0]?.id || null, menus);
+      setActiveStep(1);
+    }
+    toast.success('Rascunho descartado.');
+  };
 
   const handleSave = async () => {
     if (!isPro) {
@@ -205,6 +225,7 @@ export default function MenuBuilder() {
         is_active: menu.is_active,
       });
       try { localStorage.removeItem(`appdella_menu_draft_${draftUserId}`); } catch {}
+      setSavedDraft(null);
       toast.success('Alterações publicadas!');
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 4000);
@@ -609,6 +630,38 @@ export default function MenuBuilder() {
               <button onClick={createNewMenu} className="h-12 w-full sm:w-auto px-6 bg-[var(--ad-primary)] text-white rounded-md font-bold text-xs uppercase tracking-widest hover:bg-[var(--ad-primary-hover)] transition-all">
                 Novo cardápio
               </button>
+
+              {savedDraft && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border border-amber-300 bg-amber-50">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <WarningCircle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-amber-900 truncate">
+                        Rascunho não publicado: {savedDraft.title || 'Novo Cardápio'}
+                      </p>
+                      <p className="text-xs text-amber-800">
+                        {savedDraft.sections.length} seção(ões) · {savedDraft.sections.reduce((acc, s) => acc + (s.items?.length || 0), 0)} item(ns) salvos localmente
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={resumeDraft}
+                      className="px-3.5 py-2 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors"
+                    >
+                      Continuar rascunho
+                    </button>
+                    <button
+                      type="button"
+                      onClick={discardDraft}
+                      className="px-3 py-2 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-xs font-semibold transition-colors"
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {menus.length === 0 && !isCreating ? (
