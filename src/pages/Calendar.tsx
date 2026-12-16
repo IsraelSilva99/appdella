@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import Select from '../components/ui/Select';
 import DatePicker from '../components/ui/DatePicker';
 import PageHeader from '../components/ui/PageHeader';
+import { technicalPrice } from '../utils/technicalPrice';
 
 interface Client {
   id: number;
@@ -282,7 +283,7 @@ export default function Calendar() {
       return;
     }
     const recipe = recipes[0];
-    const price = Number((recipe.unit_cost * (1 + recipe.profit_margin_percent / 100)).toFixed(2));
+    const price = Number(technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number((recipe as any).tax_percentage || 0)).toFixed(2));
     setOrderForm(prev => ({
       ...prev,
       items: [...prev.items, { recipe_id: recipe.id, quantity: 1, unit_price: price }]
@@ -297,7 +298,7 @@ export default function Calendar() {
       const recipe = recipes.find(r => r.id === Number(value));
       if (recipe) {
         item.recipe_id = recipe.id;
-        item.unit_price = Number((recipe.unit_cost * (1 + recipe.profit_margin_percent / 100)).toFixed(2));
+        item.unit_price = Number(technicalPrice(Number(recipe.unit_cost), Number(recipe.profit_margin_percent), Number((recipe as any).tax_percentage || 0)).toFixed(2));
       }
     } else {
       (item as any)[field] = value;
