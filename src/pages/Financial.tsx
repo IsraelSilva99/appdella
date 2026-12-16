@@ -207,6 +207,16 @@ export default function Financial() {
     }
   };
 
+  const normalizeDateForInput = (rawDate: string | null | undefined): string => {
+    if (!rawDate) return new Date().toISOString().split('T')[0];
+    const str = String(rawDate).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(str)) return str.split('T')[0];
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) return parsed.toISOString().split('T')[0];
+    return new Date().toISOString().split('T')[0];
+  };
+
   const handleEdit = (transaction: Transaction) => {
     setEditingTransaction(transaction);
     setFormData({
@@ -214,8 +224,8 @@ export default function Financial() {
       type: transaction.type,
       amount: transaction.amount.toString(),
       description: transaction.description,
-      transaction_date: transaction.transaction_date,
-      notes: transaction.notes || ''
+      transaction_date: normalizeDateForInput(transaction.transaction_date),
+      notes: cleanTransactionNotes(transaction.notes)
     });
     setShowModal(true);
   };
