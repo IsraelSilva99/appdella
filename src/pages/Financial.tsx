@@ -95,8 +95,12 @@ export default function Financial() {
   }, [showModal, deleteModalOpen]);
 
   useEffect(() => {
-    fetchTransactions();
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    fetchSummary();
+    fetchTransactions();
 
     const interval = setInterval(() => {
       fetchTransactions();
@@ -104,11 +108,6 @@ export default function Financial() {
     }, 10000);
 
     return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    fetchSummary();
-    fetchTransactions();
   }, [filterMonth]);
 
   const fetchTransactions = async () => {
