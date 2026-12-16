@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
-import { CalendarBlank, Plus, Phone, MapPin, Clock, CheckCircle, XCircle, CaretLeft, CaretRight, User, Package, CurrencyDollar, FileText, Trash, CreditCard, Copy, ArrowSquareOut, WhatsappLogo, Printer, Download } from '@phosphor-icons/react';
+import { CalendarBlank, Plus, Phone, MapPin, Clock, CheckCircle, XCircle, WarningCircle, CaretLeft, CaretRight, User, Package, CurrencyDollar, FileText, Trash, CreditCard, Copy, ArrowSquareOut, WhatsappLogo, Printer, Download } from '@phosphor-icons/react';
 import { format, isSameDay, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isToday, isSameMonth, isBefore, startOfDay } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { ptBR } from 'date-fns/locale';
