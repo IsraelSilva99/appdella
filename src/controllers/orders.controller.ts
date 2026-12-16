@@ -314,10 +314,10 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
             throw new BusinessError('Apenas encomendas concluídas podem ser estornadas.', 400);
         }
 
-        // 1. Reverter baixas diretas de estoque desta encomenda
+        // 1. Reverter apenas as baixas diretas de estoque do ciclo atual desta encomenda
         if (order.stock_applied_at) {
             const [movements] = await conn.execute<RowDataPacket[]>(
-                "SELECT ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes = ?",
+                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes = ?",
                 [req.user.id, `Pedido #${orderId} (conclusão direta)`]
             );
             for (const mv of movements) {
@@ -331,7 +331,48 @@ export const refundOrder = async (req: AuthRequest, res: Response): Promise<void
                     "INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, 'IN', ?, ?)",
                     [req.user.id, mv.ingredient_id, qty, `Estorno Pedido #${orderId}`]
                 );
+                await conn.execute(
+                    "UPDATE stock_movements SET notes = CONCAT(notes, ' [estornado]') WHERE id = ? AND user_id = ?",
+                    [mv.id, req.user.id]
+                );
             }
+        }
+
+        // 1b. Reverter lotes de produção concluídos vinculados a esta encomenda (estoque + custo)
+        const [completedBatches] = await conn.execute<RowDataPacket[]>(
+            "SELECT id FROM production_batches WHERE order_id = ? AND user_id = ? AND status = 'concluido' FOR UPDATE",
+            [orderId, req.user.id]
+        );
+        for (const batch of completedBatches) {
+            const batchId = Number(batch.id);
+            const [batchMovements] = await conn.execute<RowDataPacket[]>(
+                "SELECT id, ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes LIKE ? AND notes NOT LIKE '%[estornado]'",
+                [req.user.id, `%(Lote #${batchId})`]
+            );
+            for (const mv of batchMovements) {
+                const qty = Number(mv.quantity) || 0;
+                if (qty <= 0) continue;
+                await conn.execute(
+                    'UPDATE ingredients SET stock_quantity = stock_quantity + ? WHERE id = ? AND user_id = ?',
+                    [qty, mv.ingredient_id, req.user.id]
+                );
+                await conn.execute(
+                    "INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, 'IN', ?, ?)",
+                    [req.user.id, mv.ingredient_id, qty, `Estorno Pedido #${orderId} (Lote #${batchId})`]
+                );
+                await conn.execute(
+                    "UPDATE stock_movements SET notes = CONCAT(notes, ' [estornado]') WHERE id = ? AND user_id = ?",
+                    [mv.id, req.user.id]
+                );
+            }
+            await conn.execute(
+                'DELETE FROM transactions WHERE user_id = ? AND notes LIKE ?',
+                [req.user.id, `Lote #${batchId} -%`]
+            );
+            await conn.execute(
+                "UPDATE production_batches SET status = 'cancelado' WHERE id = ? AND user_id = ?",
+                [batchId, req.user.id]
+            );
         }
 
         // 2. Remover lançamentos financeiros vinculados a esta encomenda (receitas de sinal/saldo/total e custo direto)
