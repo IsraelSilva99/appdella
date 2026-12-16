@@ -53,6 +53,7 @@ export const getTransactions = async (req: AuthRequest, res: Response): Promise<
         COALESCE(o.paid_at, o.delivery_date) as transaction_date, o.notes, o.created_at, 'Venda de Pedido' as category_name, '#10b981' as category_color, 'order' as source
         FROM orders o
         WHERE o.user_id = ? AND o.payment_status = 'paid'
+          AND NOT EXISTS (SELECT 1 FROM transactions tx WHERE tx.user_id = o.user_id AND tx.notes LIKE CONCAT('%[ORDER_PAYMENT:', o.id, ':%'))
 
         UNION ALL
         
@@ -155,7 +156,7 @@ export const getSummary = async (req: AuthRequest, res: Response): Promise<void>
       FROM (
         SELECT type, amount, transaction_date FROM transactions WHERE user_id = ?
         UNION ALL
-        SELECT 'receita' as type, total_amount as amount, COALESCE(paid_at, delivery_date) as transaction_date FROM orders WHERE user_id = ? AND payment_status = 'paid'
+        SELECT 'receita' as type, total_amount as amount, COALESCE(paid_at, delivery_date) as transaction_date FROM orders o WHERE o.user_id = ? AND o.payment_status = 'paid' AND NOT EXISTS (SELECT 1 FROM transactions tx WHERE tx.user_id = o.user_id AND tx.notes LIKE CONCAT('%[ORDER_PAYMENT:', o.id, ':%'))
         UNION ALL
         SELECT 'receita' as type, amount, paid_at as transaction_date FROM standalone_payment_links WHERE user_id = ? AND status = 'paid'
       ) as combined

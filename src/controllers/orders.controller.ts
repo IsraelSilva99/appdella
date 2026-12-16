@@ -192,6 +192,12 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
             );
         }
 
+        if (payment_status === 'partial' && finalDownPayment > 0) {
+            await recordOrderPaymentIdempotent(conn, req.user.id, { id: orderId, total_amount: totalAmount, down_payment_amount: finalDownPayment }, 'deposit');
+        } else if (payment_status === 'paid') {
+            await recordOrderPaymentIdempotent(conn, req.user.id, { id: orderId, total_amount: totalAmount, down_payment_amount: finalDownPayment }, 'full');
+        }
+
         await conn.commit();
         transactionActive = false;
         res.json({ success: true, id: orderId });
@@ -210,13 +216,74 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<void
     }
 };
 
+async function recordOrderPaymentIdempotent(
+    conn: any,
+    userId: number,
+    order: { id: number; total_amount: number; down_payment_amount?: number },
+    mode: 'deposit' | 'balance' | 'full'
+) {
+    const orderId = order.id;
+    const total = Number(order.total_amount) || 0;
+    const downPayment = Number(order.down_payment_amount) || 0;
+    if (total <= 0) return;
+
+    const [existing] = await conn.execute(
+        `SELECT notes FROM transactions WHERE user_id = ? AND notes LIKE ?`,
+        [userId, `%[ORDER_PAYMENT:${orderId}:%`]
+    ) as RowDataPacket[][];
+
+    const hasFull = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:full]`));
+    const hasDeposit = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:deposit]`));
+    const hasBalance = existing.some((r: any) => String(r.notes || '').includes(`[ORDER_PAYMENT:${orderId}:balance]`));
+
+    if (hasFull) return;
+
+    if (mode === 'deposit') {
+        if (hasDeposit || downPayment <= 0) return;
+        await conn.execute(
+            "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
+            [userId, downPayment.toFixed(2), `Sinal Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:deposit]`]
+        );
+        return;
+    }
+
+    if (mode === 'balance') {
+        if (hasBalance) return;
+        const balance = downPayment > 0 ? Math.max(0, total - downPayment) : total;
+        if (balance <= 0) return;
+        await conn.execute(
+            "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
+            [userId, balance.toFixed(2), `Saldo Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:balance]`]
+        );
+        return;
+    }
+
+    // mode === 'full'
+    if (hasDeposit) {
+        if (hasBalance) return;
+        const balance = Math.max(0, total - downPayment);
+        if (balance <= 0) return;
+        await conn.execute(
+            "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
+            [userId, balance.toFixed(2), `Saldo Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:balance]`]
+        );
+        return;
+    }
+
+    await conn.execute(
+        "INSERT INTO transactions (user_id, type, amount, description, transaction_date, notes) VALUES (?, 'receita', ?, ?, CURRENT_DATE(), ?)",
+        [userId, total.toFixed(2), `Encomenda #${orderId}`, `[ORDER_PAYMENT:${orderId}:full]`]
+    );
+}
+
 export const updateOrderStatus = async (req: AuthRequest, res: Response): Promise<void> => {
     if ((req.body.status != null && !['pending','completed','cancelled','orcamento'].includes(req.body.status)) ||
-        (req.body.payment_status != null && !['pending','partial','paid'].includes(req.body.payment_status))) {
+        (req.body.payment_status != null && !['pending','partial','paid'].includes(req.body.payment_status)) ||
+        (req.body.payment_action != null && !['full','balance','none'].includes(req.body.payment_action))) {
         res.status(400).json({ error: 'Status inválido.' }); return;
     }
 
-    const { status, payment_status } = req.body;
+    const { status, payment_status, payment_action } = req.body;
     const conn = await getConnection();
     let transactionActive = false;
 
@@ -224,12 +291,24 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
         await conn.beginTransaction();
         transactionActive = true;
 
-        const [orders] = await conn.execute<RowDataPacket[]>('SELECT status, stock_applied_at FROM orders WHERE id = ? AND user_id = ? FOR UPDATE', [req.params.id, req.user.id]);
+        const [orders] = await conn.execute<RowDataPacket[]>(
+            'SELECT id, status, stock_applied_at, total_amount, down_payment_amount, payment_status FROM orders WHERE id = ? AND user_id = ? FOR UPDATE',
+            [req.params.id, req.user.id]
+        );
         if (!orders.length) throw new BusinessError('Encomenda não encontrada.', 404);
-        if (status) assertInternalTransition(orders[0] as any, status);
+        const order = orders[0] as any;
+        if (status) assertInternalTransition(order, status);
+
         if (status) {
             if (status === 'completed') {
                 const result = await processOrderCompletion(conn, Number(req.params.id), req.user.id);
+                if (payment_action === 'full' || payment_action === 'balance') {
+                    await recordOrderPaymentIdempotent(conn, req.user.id, order, payment_action);
+                    await conn.execute(
+                        "UPDATE orders SET payment_status = 'paid', paid_at = COALESCE(paid_at, NOW()), down_payment_status = IF(down_payment_amount > 0, 'paid', down_payment_status) WHERE id = ? AND user_id = ?",
+                        [req.params.id, req.user.id]
+                    );
+                }
                 await conn.commit();
                 transactionActive = false;
                 res.json({ success: true, had_production: result.had_production });
@@ -245,9 +324,11 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
         if (payment_status) {
             let setQuery = 'UPDATE orders SET payment_status = ? WHERE id = ? AND user_id = ?';
             if (payment_status === 'paid') {
-                setQuery = 'UPDATE orders SET payment_status = ?, paid_at = COALESCE(paid_at, NOW()) WHERE id = ? AND user_id = ?';
+                setQuery = "UPDATE orders SET payment_status = ?, paid_at = COALESCE(paid_at, NOW()), down_payment_status = IF(down_payment_amount > 0, 'paid', down_payment_status) WHERE id = ? AND user_id = ?";
+                await recordOrderPaymentIdempotent(conn, req.user.id, order, 'full');
             } else if (payment_status === 'partial') {
-                setQuery = 'UPDATE orders SET payment_status = ?, down_payment_status = \'paid\' WHERE id = ? AND user_id = ?';
+                setQuery = "UPDATE orders SET payment_status = ?, down_payment_status = 'paid' WHERE id = ? AND user_id = ?";
+                await recordOrderPaymentIdempotent(conn, req.user.id, order, 'deposit');
             } else if (payment_status === 'pending') {
                 setQuery = 'UPDATE orders SET payment_status = ?, paid_at = NULL WHERE id = ? AND user_id = ?';
             }
@@ -261,6 +342,74 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response): Promis
         if (transactionActive) { transactionActive = false; await conn.rollback(); }
         console.error(err);
         res.status(err instanceof BusinessError ? err.status : 500).json({ error: err instanceof BusinessError ? err.message : 'Failed to update order status' });
+    } finally {
+        try {
+            if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        } finally { conn.release(); }
+    }
+};
+
+export const refundOrder = async (req: AuthRequest, res: Response): Promise<void> => {
+    const conn = await getConnection();
+    let transactionActive = false;
+
+    try {
+        await conn.beginTransaction();
+        transactionActive = true;
+
+        const orderId = Number(req.params.id);
+        const [orders] = await conn.execute<RowDataPacket[]>(
+            'SELECT id, status, stock_applied_at FROM orders WHERE id = ? AND user_id = ? FOR UPDATE',
+            [orderId, req.user.id]
+        );
+        if (!orders.length) throw new BusinessError('Encomenda não encontrada.', 404);
+
+        const order = orders[0] as any;
+        if (order.status !== 'completed') {
+            throw new BusinessError('Apenas encomendas concluídas podem ser estornadas.', 400);
+        }
+
+        // 1. Reverter baixas diretas de estoque desta encomenda
+        if (order.stock_applied_at) {
+            const [movements] = await conn.execute<RowDataPacket[]>(
+                "SELECT ingredient_id, quantity FROM stock_movements WHERE user_id = ? AND type = 'OUT' AND notes = ?",
+                [req.user.id, `Pedido #${orderId} (conclusão direta)`]
+            );
+            for (const mv of movements) {
+                const qty = Number(mv.quantity) || 0;
+                if (qty <= 0) continue;
+                await conn.execute(
+                    'UPDATE ingredients SET stock_quantity = stock_quantity + ? WHERE id = ? AND user_id = ?',
+                    [qty, mv.ingredient_id, req.user.id]
+                );
+                await conn.execute(
+                    "INSERT INTO stock_movements (user_id, ingredient_id, type, quantity, notes) VALUES (?, ?, 'IN', ?, ?)",
+                    [req.user.id, mv.ingredient_id, qty, `Estorno Pedido #${orderId}`]
+                );
+            }
+        }
+
+        // 2. Remover lançamentos financeiros vinculados a esta encomenda (receitas de sinal/saldo/total e custo direto)
+        await conn.execute(
+            'DELETE FROM transactions WHERE user_id = ? AND (notes LIKE ? OR notes LIKE ?)',
+            [req.user.id, `Pedido #${orderId} -%`, `%[ORDER_PAYMENT:${orderId}:%`]
+        );
+
+        // 3. Reabrir encomenda como pendente (sem estoque aplicado e sem pagamento)
+        await conn.execute(
+            "UPDATE orders SET status = 'pending', stock_applied_at = NULL, payment_status = 'pending', paid_at = NULL, down_payment_status = 'pending' WHERE id = ? AND user_id = ?",
+            [orderId, req.user.id]
+        );
+
+        await conn.commit();
+        transactionActive = false;
+        res.json({ success: true, message: 'Encomenda estornada com sucesso. Lançamentos e estoque revertidos.' });
+    } catch (err: any) {
+        if (transactionActive) { transactionActive = false; await conn.rollback(); }
+        console.error('[REFUND ORDER ERROR]', err);
+        res.status(err instanceof BusinessError ? err.status : 500).json({
+            error: err instanceof BusinessError ? err.message : 'Erro ao estornar encomenda'
+        });
     } finally {
         try {
             if (transactionActive) { transactionActive = false; await conn.rollback(); }

@@ -57,7 +57,10 @@ export default function Calendar() {
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [direction, setDirection] = useState<'left' | 'right'>('right');
-  const [confirmComplete, setConfirmComplete] = useState<{ id: number; name: string } | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState<Order | null>(null);
+  const [completionPaymentAction, setCompletionPaymentAction] = useState<'full' | 'balance' | 'none'>('none');
+  const [confirmRefund, setConfirmRefund] = useState<Order | null>(null);
+  const [submittingAction, setSubmittingAction] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState<{ id: number; name: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null);
 
@@ -170,9 +173,11 @@ export default function Calendar() {
     }
   };
 
-  const updateOrderStatus = async (id: number, status: string) => {
+  const updateOrderStatus = async (id: number, status: string, payment_action?: 'full' | 'balance' | 'none') => {
+    if (submittingAction) return;
+    setSubmittingAction(true);
     try {
-      const response = await axios.put(`/api/orders/${id}/status`, { status });
+      await axios.put(`/api/orders/${id}/status`, status === 'completed' ? { status, payment_action: payment_action || 'none' } : { status });
       fetchData(currentMonth);
       setConfirmComplete(null);
       setConfirmCancel(null);
@@ -182,9 +187,27 @@ export default function Calendar() {
       } else if (status === 'cancelled') {
         toast.success('Pedido cancelado com sucesso!');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error('Erro ao atualizar pedido');
+      toast.error(error?.response?.data?.error || 'Erro ao atualizar pedido');
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  const handleRefundOrder = async (order: Order) => {
+    if (submittingAction) return;
+    setSubmittingAction(true);
+    try {
+      await axios.post(`/api/orders/${order.id}/refund`);
+      toast.success('Encomenda estornada! Lançamentos financeiros e estoque revertidos.');
+      setConfirmRefund(null);
+      fetchData(currentMonth);
+    } catch (error: any) {
+      console.error(error);
+      toast.error(error?.response?.data?.error || 'Erro ao estornar encomenda');
+    } finally {
+      setSubmittingAction(false);
     }
   };
 
@@ -249,7 +272,8 @@ export default function Calendar() {
   };
 
   const handleCompleteClick = (order: Order) => {
-    setConfirmComplete({ id: order.id, name: order.client_name });
+    setCompletionPaymentAction('none');
+    setConfirmComplete(order);
   };
 
   const addItemToOrder = () => {
@@ -454,6 +478,7 @@ export default function Calendar() {
   const pendingOrders = useMemo(() => orders.filter(o => o.status === 'pending'), [orders]);
   const upcomingOrders = useMemo(() => pendingOrders.slice(0, visibleUpcoming), [pendingOrders, visibleUpcoming]);
   const budgetOrders = useMemo(() => orders.filter(o => o.status === 'orcamento').slice(0, 15), [orders]);
+  const completedOrders = useMemo(() => orders.filter(o => o.status === 'completed').slice(0, 30), [orders]);
 
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(currentMonth);
@@ -867,6 +892,58 @@ export default function Calendar() {
               </div>
             </div>
           )}
+
+          {/* Encomendas Concluídas */}
+          {completedOrders.length > 0 && (
+            <div className="bg-[var(--ad-surface)] rounded-lg border border-[var(--ad-border)] overflow-hidden">
+              <div className="p-4 border-b border-[var(--ad-border)] flex items-center justify-between bg-[var(--ad-surface-alt)]">
+                <div className="flex items-center gap-2">
+                  <CheckCircle size={18} className="text-emerald-600" />
+                  <h3 className="text-sm font-semibold text-[var(--ad-text)]">Concluídas ({completedOrders.length})</h3>
+                </div>
+                <span className="text-[11px] text-[var(--ad-text-secondary)]">Estorne para reverter financeiro e estoque</span>
+              </div>
+              <div className="divide-y divide-[var(--ad-border-subtle)]">
+                {completedOrders.map(order => (
+                  <div key={order.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--ad-surface-alt)]/50 transition-colors">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[var(--ad-text)] truncate">{order.client_name}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          order.payment_status === 'paid'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : order.payment_status === 'partial'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-red-50 text-red-700 border border-red-200'
+                        }`}>
+                          {order.payment_status === 'paid' ? 'Pago' : order.payment_status === 'partial' ? 'Sinal Pago' : 'Pagamento Pendente'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--ad-text-secondary)] mt-0.5">
+                        #{order.id} · Entrega: {format(parseISO(order.delivery_date), 'dd/MM/yyyy')} · Total: R$ {Number(order.total_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {order.payment_status !== 'paid' && (
+                        <button
+                          onClick={() => markOrderPaid(order.id)}
+                          className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                        >
+                          Marcar Pago
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setConfirmRefund(order)}
+                        className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
+                      >
+                        Estornar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Sidebar Summary */}
@@ -875,7 +952,10 @@ export default function Calendar() {
             <div className="bg-[var(--ad-surface)] rounded-lg p-4 border border-[var(--ad-border)] text-center">
               <span className="text-[10px] font-bold text-[var(--ad-text-secondary)] uppercase tracking-wider block mb-1">Entregas do Mês</span>
               <span className="text-xl font-semibold text-[var(--ad-text)] tabular-nums">
-                {orders.filter(o => o.status === 'pending' && isSameMonth(parseISO(o.delivery_date), currentMonth)).length}
+                {orders.filter(o => (o.status === 'pending' || o.status === 'completed') && isSameMonth(parseISO(o.delivery_date), currentMonth)).length}
+              </span>
+              <span className="text-[10px] text-[var(--ad-text-muted)] block mt-0.5">
+                {orders.filter(o => o.status === 'completed' && isSameMonth(parseISO(o.delivery_date), currentMonth)).length} concluída(s)
               </span>
             </div>
             <div className="bg-[var(--ad-surface)] rounded-lg p-4 border border-[var(--ad-border)] text-center">
@@ -1031,13 +1111,107 @@ export default function Calendar() {
       <AnimatePresence>
         {confirmComplete && (
           <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-[var(--ad-surface)] rounded-xl w-full max-w-md shadow-xl p-6">
+              <div className="text-center mb-4">
+                <CheckCircle size={32} className="text-green-500 mx-auto mb-2" />
+                <h3 className="text-base font-semibold text-[var(--ad-text)]">Concluir Encomenda #{confirmComplete.id}</h3>
+                <p className="text-sm text-[var(--ad-text-secondary)] mt-1">
+                  Cliente: <strong>{confirmComplete.client_name}</strong> · Total: <strong>R$ {Number(confirmComplete.total_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
+                </p>
+              </div>
+
+              {confirmComplete.payment_status === 'paid' ? (
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center mb-4">
+                  Esta encomenda já está marcada como paga.
+                </p>
+              ) : (
+                <div className="space-y-2 mb-5">
+                  <p className="text-xs font-semibold text-[var(--ad-text)]">Como ficou o recebimento desta encomenda?</p>
+                  {(() => {
+                    const total = Number(confirmComplete.total_amount) || 0;
+                    const down = Number(confirmComplete.down_payment_amount) || 0;
+                    const balance = down > 0 ? Math.max(0, total - down) : total;
+                    const options: Array<{ id: 'full' | 'balance' | 'none'; label: string; desc: string }> = [
+                      {
+                        id: 'full',
+                        label: 'Recebi o total',
+                        desc: `Registra receita integral (R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) e marca como pago`,
+                      },
+                      {
+                        id: 'balance',
+                        label: 'Recebi só o saldo',
+                        desc: down > 0
+                          ? `Registra o saldo restante (R$ ${balance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) e marca como pago`
+                          : `Registra o valor restante (R$ ${total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) e marca como pago`,
+                      },
+                      {
+                        id: 'none',
+                        label: 'Ainda não recebi',
+                        desc: 'Conclui a entrega e baixa estoque sem lançar receita (pagamento segue pendente)',
+                      },
+                    ];
+                    return options.map(opt => (
+                      <label
+                        key={opt.id}
+                        className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition-colors ${
+                          completionPaymentAction === opt.id
+                            ? 'border-[var(--ad-primary)] bg-rose-50/50'
+                            : 'border-[var(--ad-border)] hover:bg-[var(--ad-surface-alt)]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="completionPaymentAction"
+                          value={opt.id}
+                          checked={completionPaymentAction === opt.id}
+                          onChange={() => setCompletionPaymentAction(opt.id)}
+                          className="mt-0.5 accent-[var(--ad-primary)]"
+                        />
+                        <div className="text-left">
+                          <span className="block text-xs font-semibold text-[var(--ad-text)]">{opt.label}</span>
+                          <span className="block text-[11px] text-[var(--ad-text-secondary)]">{opt.desc}</span>
+                        </div>
+                      </label>
+                    ));
+                  })()}
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setConfirmComplete(null)}
+                  disabled={submittingAction}
+                  className="flex-1 py-2.5 bg-[var(--ad-surface)] border border-[var(--ad-border)] text-[var(--ad-text-secondary)] rounded-md text-xs font-medium disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={() => updateOrderStatus(confirmComplete.id, 'completed', confirmComplete.payment_status === 'paid' ? 'none' : completionPaymentAction)}
+                  disabled={submittingAction}
+                  className="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-md text-xs font-semibold disabled:opacity-50"
+                >
+                  {submittingAction ? 'Concluindo...' : 'Confirmar Conclusão'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {confirmRefund && (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[200] p-4">
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="bg-[var(--ad-surface)] rounded-xl w-full max-w-sm shadow-xl p-6 text-center">
-              <CheckCircle size={32} className="text-green-500 mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-[var(--ad-text)]">Concluir Pedido</h3>
-              <p className="text-sm text-[var(--ad-text-secondary)] mt-1">Pedido de <strong>{confirmComplete.name}</strong></p>
+              <WarningCircle size={32} className="text-amber-500 mx-auto mb-3" />
+              <h3 className="text-base font-semibold text-[var(--ad-text)]">Estornar Encomenda #{confirmRefund.id}?</h3>
+              <p className="text-xs text-[var(--ad-text-secondary)] mt-2">
+                Isso vai reverter os lançamentos financeiros (receita e custo direto), devolver o estoque baixado e reabrir a encomenda de <strong>{confirmRefund.client_name}</strong> como pendente.
+              </p>
               <div className="flex gap-3 mt-6">
-                <button onClick={() => setConfirmComplete(null)} className="flex-1 py-2 bg-[var(--ad-surface)] border border-[var(--ad-border)] text-[var(--ad-text-secondary)] rounded-md text-xs font-medium">Cancelar</button>
-                <button onClick={() => updateOrderStatus(confirmComplete.id, 'completed')} className="flex-1 py-2 bg-green-600 text-white rounded-md text-xs font-medium">Concluir</button>
+                <button onClick={() => setConfirmRefund(null)} disabled={submittingAction} className="flex-1 py-2 bg-[var(--ad-surface)] border border-[var(--ad-border)] text-[var(--ad-text-secondary)] rounded-md text-xs font-medium">Cancelar</button>
+                <button onClick={() => handleRefundOrder(confirmRefund)} disabled={submittingAction} className="flex-1 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-md text-xs font-semibold disabled:opacity-50">
+                  {submittingAction ? 'Estornando...' : 'Confirmar Estorno'}
+                </button>
               </div>
             </motion.div>
           </div>
