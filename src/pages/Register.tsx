@@ -184,6 +184,15 @@ export default function Register() {
                 required
                 placeholder="seu@email.com"
               />
+              {email.length > 0 && !isEmailValid ? (
+                <p className="text-[11px] text-red-600 mt-1 ml-1 font-medium">
+                  Digite um e-mail completo, como maria@gmail.com ou contato@suaconfeitaria.com.br.
+                </p>
+              ) : (
+                <p className="text-[11px] text-gray-500 mt-1 ml-1">
+                  Aceita Gmail, Outlook, Hotmail ou o e-mail próprio da sua loja (enviamos um código de 6 dígitos para confirmar).
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 ml-1">Senha</label>

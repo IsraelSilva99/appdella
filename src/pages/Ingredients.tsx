@@ -608,7 +608,7 @@ export default function Ingredients() {
                           />
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ad-text-muted)] font-medium text-sm">{formData.unit}</span>
                         </div>
-                        <p className="text-xs text-[var(--ad-text-muted)] mt-1">Ex.: barra de Chocolate tem 250g</p>
+                        <p className="text-xs text-[var(--ad-text-muted)] mt-1">Ex.: pacote de 1 kg por R$ 6,00, ou barra de 250 g</p>
                       </div>
                       <div>
                         <div className="flex justify-between items-center mb-1.5">
@@ -632,13 +632,31 @@ export default function Ingredients() {
                             value={formData.package_price}
                             onChange={(e) => setFormData({ ...formData, package_price: e.target.value })}
                             className="w-full pl-9 pr-3 py-2 rounded-md border border-[var(--ad-border)] focus:border-[var(--ad-primary)] focus:ring-1 focus:ring-[var(--ad-primary)] outline-none bg-[var(--ad-surface)] text-[var(--ad-text)] text-sm tabular-nums"
-                            placeholder="10.00"
+                            placeholder="Ex: 6.00"
                             required
                           />
                         </div>
                         <p className="text-xs text-[var(--ad-text-muted)] mt-1">Preço total pago por esta caixa/pacote</p>
                       </div>
                     </div>
+
+                    <details className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-950">
+                      <summary className="cursor-pointer font-semibold flex items-center gap-1.5 select-none">
+                        <Lightbulb size={15} className="text-amber-600 shrink-0" />
+                        <span>Ajuda de medidas (kg, g, xícara e colher)</span>
+                      </summary>
+                      <div className="mt-2 pt-2 border-t border-amber-200/70 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-amber-900">
+                        <p><strong>1 kg</strong> = 1.000 g · <strong>1 L</strong> = 1.000 ml</p>
+                        <p><strong>1 lata de leite condensado</strong> = 395 g</p>
+                        <p><strong>1 xícara de farinha de trigo</strong> ≈ 120 g</p>
+                        <p><strong>1 xícara de açúcar</strong> ≈ 180 g</p>
+                        <p><strong>1 colher de sopa (manteiga/açúcar)</strong> ≈ 15 g</p>
+                        <p><strong>1 caixinha de creme de leite</strong> = 200 g</p>
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-amber-800">
+                        Dica: cadastre pela embalagem que você compra (ex.: pacote de 1 kg por R$ 6,00) — na receita você pode usar em gramas (g) que o sistema converte sozinho.
+                      </p>
+                    </details>
                   </section>
 
                   {/* Seção 3: Estoque */}

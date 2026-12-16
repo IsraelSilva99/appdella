@@ -149,11 +149,24 @@ export default function Clients() {
     }
   };
 
+  const formatPhoneMask = (value: string) => {
+    let digits = value.replace(/\D/g, '');
+    if (digits.length > 11 && digits.startsWith('55')) {
+      digits = digits.slice(2);
+    }
+    digits = digits.slice(0, 11);
+    if (digits.length === 0) return '';
+    if (digits.length <= 2) return `(${digits}`;
+    if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+    if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  };
+
   const handleEdit = (client: Client) => {
     setFormData({
       id: client.id,
       name: client.name || '',
-      phone: client.phone || '',
+      phone: formatPhoneMask(client.phone || ''),
       email: client.email || '',
       address: client.address || ''
     });
@@ -387,11 +400,13 @@ export default function Clients() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--ad-text-secondary)] uppercase tracking-wider mb-1.5">Telefone</label>
+                    <label className="block text-xs font-semibold text-[var(--ad-text-secondary)] uppercase tracking-wider mb-1.5">Telefone / WhatsApp</label>
                     <input
                       type="tel"
                       value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, phone: formatPhoneMask(e.target.value) })}
+                      placeholder="(11) 98765-4321"
+                      maxLength={15}
                       className="w-full px-3 py-2 rounded-md border border-[var(--ad-border)] bg-[var(--ad-surface)] focus:border-[var(--ad-primary)] outline-none text-sm font-medium transition-colors"
                     />
                   </div>
